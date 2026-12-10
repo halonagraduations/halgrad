@@ -526,6 +526,7 @@ const wa=(n,t)=>{n=String(n||'').replace(/\D/g,'');if(n.startsWith('00'))n=n.sli
 const tpl=c=>D.settings.tpl.replace(/\{(\w+)\}/g,(m,k)=>({nama:c.nama,tanggal:c.tgl,hari:hari(c.tgl),pukul:c.pukul,lokasi:c.lokasi,paket:c.paket,harga:rp(c.harga),sisa:rp(c.harga-c.masuk),vendor:D.settings.vendor})[k]??m);
 let _tt;function toast(s,ms){const t=$('#t');t.textContent=s;t.style.display='block';clearTimeout(_tt);_tt=setTimeout(()=>t.style.display='none',ms||2600)}
 function logSync(w){if(!w||!w.length)return;D.syncLog=(D.syncLog||[]).concat(w.map(x=>({t:new Date().toLocaleString('id-ID'),m:x}))).slice(-12);persist()}
+if(!D.settings.driveRootV2){D.settings.driveRoot='https://drive.google.com/drive/folders/19pYhh9MQtI88oibbWZfXRmgD2mfaN3sa';D.settings.driveRootV2=1}
 if(!D.settings.url)D.settings.url='https://script.google.com/macros/s/AKfycbx01zBivQ-OpyPUVjOapf7BOlPIakwlH7diTuzLCefqwMqrJsF2I2d37gd6xPDDs4eT/exec';
 (function(){const m=location.hash.match(/^#key=(.+)$/);if(m){localStorage.setItem('hs_key',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname)}})();
 function persist(){localStorage.setItem('wm_halona',JSON.stringify(D))}
@@ -1917,9 +1918,9 @@ function mobCompact(){
    tds.forEach((d,i)=>{d.classList.add('c-'+keys[i])})})})}
 {const _r9=render;render=function(){_r9.apply(this,arguments);try{mobCompact()}catch(x){}}}
 
-/* judul event Google Calendar: [Halona] Nama, Gelar (Univ) | FG: Freelance */
+/* judul event Google Calendar: Halona - Nama Depan (Univ) | FG: Freelance */
 const namaPendek=n=>{let s=String(n||'').split(',')[0].trim().split(/\s+/).filter(w=>w&&!/^(dr|drs|dra|ir|prof|hj|h)\.?$/i.test(w)&&!/^[A-Za-z]{1,4}\.[A-Za-z.]*$/.test(w));return s.slice(0,2).join(' ')};
-const evTitle=c=>'[Halona] '+namaPendek(c.nama)+(c.univ?' ('+String(c.univ).trim()+')':'')+(c.fl?' | FG: '+String(c.fl).trim():'');
+const evTitle=c=>'Halona - '+namaPendek(c.nama)+(c.univ?' ('+String(c.univ).trim()+')':'')+(c.fl?' | FG: '+String(c.fl).trim():'');
 {const _api=api;api=function(b){
  try{if(b&&b.action=='save'&&b.data&&Array.isArray(b.data.clients))b.data.clients=b.data.clients.map(c=>({...c,evTitle:evTitle(c)}));
   else if(b&&b.action=='add'&&b.client)b.client={...b.client,evTitle:evTitle(b.client)};
