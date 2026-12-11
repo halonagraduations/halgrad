@@ -31,7 +31,7 @@ button{cursor:pointer;position:relative;overflow:hidden}button:hover{transform:t
 .w{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid var(--bd);text-align:left}th{font-size:12px;font-weight:500;color:var(--mu);background:var(--pn)}tr:hover td{background:var(--pn)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:14px}.cards .card{margin:0}.cards small{color:var(--mu)}.cards b{display:block;font-size:20px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.ok{color:var(--ok)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal div{min-height:76px;border-radius:12px;padding:5px;font-size:11px;background:var(--card);transition:transform .3s var(--sp)}.cal div:hover{transform:scale(1.04)}.cal .h{min-height:0;text-align:center;background:none;color:var(--mu)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.cal>div{min-width:0}.cal div{min-height:76px;border-radius:12px;padding:5px;font-size:11px;background:var(--card);transition:transform .3s var(--sp)}.cal div:hover{transform:scale(1.04)}.cal .h{min-height:0;text-align:center;background:none;color:var(--mu)}
 .chip{background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;border-radius:8px;padding:1px 6px;margin-top:2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ov{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}.s2{grid-column:span 2}.s4{grid-column:span 4}
 .sc{display:flex;justify-content:space-between;align-items:flex-start}.sc small,.ttl{color:var(--mu);font-size:16px}.big{font-size:32px;font-weight:700;letter-spacing:-.5px;line-height:1.25}
@@ -752,7 +752,7 @@ function invF(n){const j=flt().filter(c=>c.fl==n),t=j.reduce((a,c)=>a+(+c.fee||0
  showInv(invDoc({title:'INVOICE FREELANCE',no,nb:1,date:ymd(new Date()),toL:T('Dibayarkan kepada','Paid to'),to:n,info:[f.wa?'WA '+f.wa:'',T('Periode: ','Period: ')+pr,j.length+' job'],head:[T('Tanggal','Date'),T('Client / Universitas','Client / University'),T('Lokasi','Location'),'Status','Fee'],rows:j.map(c=>[c.tgl||'',`<b>${esc(c.nama)}</b><br><small style="color:#7a778c">${esc(c.univ)}</small>`,esc(c.lokasi),c.feePaid?'✓ '+T('Dibayar','Paid'):T('Belum','Unpaid'),rp(c.fee)]),sum:[['Total Fee',rp(t)],[T('Sudah dibayar','Paid'),rp(t-u)],[T('Belum dibayar','Unpaid'),rp(u),1]],status:u<=0?'LUNAS':T('BELUM LUNAS','UNPAID'),ok:u<=0}),no)}
 /* ---- Kalender: week / month / year + detail ---- */
 let CV='month';const DN=['Min','Sen','Sel','Rab','Kam','Jum','Sab'],byD=ds=>D.clients.filter(c=>c.tgl==ds).sort((a,b)=>(a.pukul||'')>(b.pukul||'')?1:-1),
-chip=c=>`<span class=ch style="background:${fcol(c.fl)}" title="${esc(c.nama)}">${c.pukul||''} ${esc(c.nama)}</span>`;
+chip=c=>{const jam=String(c.pukul||'').slice(0,5).replace(':','.');return `<span class=ch style="--fc:${fcol(c.fl)}" title="${esc([jam,c.nama,c.fl?'FG: '+c.fl:''].filter(Boolean).join(' · '))}"><i>${esc(jam)}</i><span>${esc(typeof namaPendek=='function'?namaPendek(c.nama):c.nama)}</span></span>`};
 function calGo(n){const d=new Date(cm);if(CV=='week')d.setDate(d.getDate()+7*n);else if(CV=='month')d.setMonth(d.getMonth()+n,1);else d.setFullYear(d.getFullYear()+n);cm=d;render()}
 function calSet(v,d){CV=v;if(d)cm=new Date(d+'T00:00');render()}
 views.calendar=function(){const y=cm.getFullYear(),m=cm.getMonth(),td=ymd(new Date()),L=D.settings.lang=='id'?'id-ID':'en-US',ring=ds=>ds==td?'box-shadow:0 0 0 2px var(--ac)':'';let title,body;
@@ -3018,4 +3018,29 @@ setTimeout(()=>{try{edBadges();auto()}catch(e){}},400);
 button,select,input,textarea{border-radius:14px}
 .logo img{max-width:132px;height:auto;margin:auto}[data-t=dark] .logo img{filter:brightness(0) invert(1)}
 .pn-brand img{width:52px!important;height:52px!important;object-fit:contain!important;background:#fff!important;padding:5px;border-radius:14px}
-</style></body></html>
+</style><style id=kal-rapi>
+/* ===== Kalender dirapikan ===== */
+.cal{border-radius:18px}
+.cal .dc,.cal .e{min-height:124px;padding:8px;min-width:0;border-bottom:1px solid var(--bd)}
+.cal>div:nth-last-child(-n+7){border-bottom:0}
+.cal .dc>b{display:grid;width:26px;height:26px;margin:0 0 4px}
+.cal .ch{display:flex;align-items:center;gap:5px;margin-top:3px;padding:2px 6px;border-radius:7px;border-left:3px solid var(--fc);
+ background:color-mix(in srgb,var(--fc) 13%,var(--card));color:var(--tx);text-shadow:none;font-size:11.5px;line-height:1.5}
+.cal .ch i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;flex:none}
+.cal .ch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;min-width:0}
+.cal .more{margin:4px 0 0 6px;font-size:11px}
+.wk{grid-template-columns:repeat(7,minmax(0,1fr));gap:0;border:1px solid var(--bd);border-radius:18px;overflow:hidden}
+.wk>div{border-radius:0;border-right:1px solid var(--bd);padding:10px 8px;min-width:0;overflow-wrap:anywhere}
+.wk>div:last-child{border-right:0}
+.wk>div[style*="box-shadow"]{box-shadow:inset 0 0 0 2px var(--ac)!important}
+.wk .wc small{display:block}.wk .wc svg{width:12px;height:12px;margin:0 4px 0 0;vertical-align:-2px}
+@media(max-width:1000px){.wk{grid-template-columns:1fr}.wk>div{border-right:0;border-bottom:1px solid var(--bd);min-height:0}.wk>div:last-child{border-bottom:0}}
+@media(max-width:600px){
+ .cal .dc,.cal .e{min-height:58px;padding:4px 2px}
+ .cal .dc>b{width:22px;height:22px;min-width:22px;margin:0 auto 3px}
+ .cal .ch{display:inline-block;width:8px;height:8px;padding:0;margin:1px;border:0;border-radius:50%;background:var(--fc)}
+ .cal .ch i,.cal .ch span{display:none}
+ .cal .more{margin:1px 0 0}
+}
+</style>
+</body></html>
