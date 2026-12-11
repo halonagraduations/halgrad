@@ -752,7 +752,7 @@ function invF(n){const j=flt().filter(c=>c.fl==n),t=j.reduce((a,c)=>a+(+c.fee||0
  showInv(invDoc({title:'INVOICE FREELANCE',no,nb:1,date:ymd(new Date()),toL:T('Dibayarkan kepada','Paid to'),to:n,info:[f.wa?'WA '+f.wa:'',T('Periode: ','Period: ')+pr,j.length+' job'],head:[T('Tanggal','Date'),T('Client / Universitas','Client / University'),T('Lokasi','Location'),'Status','Fee'],rows:j.map(c=>[c.tgl||'',`<b>${esc(c.nama)}</b><br><small style="color:#7a778c">${esc(c.univ)}</small>`,esc(c.lokasi),c.feePaid?'✓ '+T('Dibayar','Paid'):T('Belum','Unpaid'),rp(c.fee)]),sum:[['Total Fee',rp(t)],[T('Sudah dibayar','Paid'),rp(t-u)],[T('Belum dibayar','Unpaid'),rp(u),1]],status:u<=0?'LUNAS':T('BELUM LUNAS','UNPAID'),ok:u<=0}),no)}
 /* ---- Kalender: week / month / year + detail ---- */
 let CV='month';const DN=['Min','Sen','Sel','Rab','Kam','Jum','Sab'],byD=ds=>D.clients.filter(c=>c.tgl==ds).sort((a,b)=>(a.pukul||'')>(b.pukul||'')?1:-1),
-chip=c=>{const jam=String(c.pukul||'').slice(0,5).replace(':','.');return `<span class=ch style="--fc:${fcol(c.fl)}" title="${esc([jam,c.nama,c.fl?'FG: '+c.fl:''].filter(Boolean).join(' · '))}"><i>${esc(jam)}</i><span>${esc(typeof namaPendek=='function'?namaPendek(c.nama):c.nama)}</span></span>`};
+chip=c=>{const jam=String(c.pukul||'').slice(0,5).replace(':','.');return `<span class=ch style="--fc:${fcol(c.fl)}" title="${esc([jam,c.nama,c.fl?'FG: '+c.fl:''].filter(Boolean).join(' · '))}"><i>${esc(jam)}</i><span>${esc(c.nama)}</span></span>`};
 function calGo(n){const d=new Date(cm);if(CV=='week')d.setDate(d.getDate()+7*n);else if(CV=='month')d.setMonth(d.getMonth()+n,1);else d.setFullYear(d.getFullYear()+n);cm=d;render()}
 function calSet(v,d){CV=v;if(d)cm=new Date(d+'T00:00');render()}
 views.calendar=function(){const y=cm.getFullYear(),m=cm.getMonth(),td=ymd(new Date()),L=D.settings.lang=='id'?'id-ID':'en-US',ring=ds=>ds==td?'box-shadow:0 0 0 2px var(--ac)':'';let title,body;
@@ -3020,7 +3020,10 @@ button,select,input,textarea{border-radius:14px}
 .pn-brand img{width:52px!important;height:52px!important;object-fit:contain!important;background:#fff!important;padding:5px;border-radius:14px}
 </style><style id=kal-rapi>
 /* ===== Kalender dirapikan ===== */
-.cal{border-radius:18px}
+.cal{border-radius:18px;width:100%;grid-template-columns:repeat(7,minmax(0,1fr))!important}
+.cal>div{min-width:0!important;overflow:hidden}
+.cal .ch{max-width:100%;box-sizing:border-box;overflow:hidden;white-space:nowrap}
+.cal .ch span{flex:1 1 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cal .dc,.cal .e{min-height:124px;padding:8px;min-width:0;border-bottom:1px solid var(--bd)}
 .cal>div:nth-last-child(-n+7){border-bottom:0}
 .cal .dc>b{display:grid;width:26px;height:26px;margin:0 0 4px}
