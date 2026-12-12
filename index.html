@@ -3062,7 +3062,19 @@ button,select,input,textarea{border-radius:14px}
 .bm-empty{padding:36px 0 18px;text-align:center;color:var(--mu)}
 .bm-info{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--h2);font-size:13px;line-height:1.7}
 .bm-info b{font-weight:600}.bm-info .k{color:#d92d36;font-weight:700}
-@media(max-width:640px){.bm-it{grid-template-columns:auto 1fr}.bm-a{grid-column:1/-1;justify-content:stretch}.bm-a button{flex:1}}
+.bm-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:7px;border-radius:99px;background:#e5484d;color:#fff;font:700 11px/1 system-ui,sans-serif;font-style:normal;vertical-align:middle;animation:bmp 2s ease-in-out infinite}
+#bn a{position:relative}#bn a .bm-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:16px;height:16px;font-size:10px;box-shadow:0 0 0 2px var(--card)}
+@keyframes bmp{50%{transform:scale(1.12)}}@media(prefers-reduced-motion:reduce){.bm-badge{animation:none}}
+.bm-warn{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fff1f1;color:#b3262e;font-size:13px;font-weight:600}.bm-warn[hidden]{display:none}
+label.bm-need select{border-color:#e5484d!important;box-shadow:0 0 0 3px #e5484d26}
+#bmOk:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4)}
+@media(max-width:640px){
+.bm-h h3{font-size:17px}.bm-sub{font-size:12px;margin-bottom:8px}.bm-cnt{min-width:22px;height:22px;font-size:12px}
+.bm-it{grid-template-columns:auto 1fr;gap:8px 10px;padding:12px 0}.bm-av{width:34px;height:34px;border-radius:11px;font-size:14px}
+.bm-m b{font-size:14px}.bm-m small{font-size:12px}.bm-money{gap:6px 12px;font-size:12px}.bm-st{font-size:10px;margin-left:6px}
+.bm-a{grid-column:1/-1;justify-content:stretch;gap:6px}.bm-a button{flex:1;font-size:13px;padding:9px 10px}
+.bm-info{font-size:12px;padding:10px 12px}.bm-warn{font-size:12px}
+.edt-b label{font-size:12px}.edt-b input,.edt-b select{font-size:16px}.edt-h h3{font-size:17px}.edt-f button{font-size:13px;padding:11px 12px}}
 </style>
 <script>/* ===== Booking Masuk dari form klien (menu Booking = daftar masuk + popup review) ===== */
 const PINHAPUS=()=>D.settings.pinDel||'2323';
@@ -3071,7 +3083,15 @@ let BM=[],pesan='',terakhir=0,poll;
 const req=d=>api({action:'book',data:{...d,key:localStorage.getItem('hs_key')||''}});
 const hrg=b=>{const p=(D.packages||[]).find(p=>p.nama==b.paket);return p?+p.harga:+b.harga||0};
 const gambar=()=>{const e=$('#bm');if(e)e.outerHTML=kartu()};
-window.bmMuat=async(diam)=>{terakhir=Date.now();try{if(!diam){pesan='Memuat...';gambar()}const j=await req({admin:'list'});if(!j.bookings)throw Error(j.error||'Respon tidak dikenal');BM=j.bookings;pesan=''}catch(e){pesan='Gagal memuat: '+e.message}gambar()};
+/* ---- badge jumlah booking baru di tab Booking (desktop + HP) ---- */
+function badge(){const n=BM.filter(b=>b.status=='baru').length;
+ document.querySelectorAll('#nav a[data-k=booking],#bn a[onclick*="\'booking\'"]').forEach(a=>{let i=a.querySelector('.bm-badge');
+  if(!n){if(i)i.remove();return}
+  if(!i){i=document.createElement('i');i.className='bm-badge';a.appendChild(i)}i.textContent=n>9?'9+':n})}
+{const _r=render;render=function(){_r.apply(this,arguments);try{badge()}catch(e){}}}
+setTimeout(()=>bmMuat(1),1500);
+setInterval(()=>{if(!document.hidden&&D.settings.url)bmMuat(1)},45000);
+window.bmMuat=async(diam)=>{terakhir=Date.now();try{if(!diam){pesan='Memuat...';gambar()}const j=await req({admin:'list'});if(!j.bookings)throw Error(j.error||'Respon tidak dikenal');BM=j.bookings;pesan=''}catch(e){if(!diam)pesan='Gagal memuat: '+e.message}gambar();badge()};
 async function status(b,s){try{const j=await req({admin:'status',id:b.id,status:s});if(j&&j.error)throw Error(j.error);b.status=s;BM=BM.filter(x=>x.status=='baru'||x.status=='diterima');return true}catch(e){toast('Gagal: '+e.message);return false}finally{gambar()}}
 window.bmKunci=()=>{const k=prompt('Kunci dari CONFIG.KEY di Code.gs');if(!k)return;localStorage.setItem('hs_key',k.trim());bmMuat()};
 /* ---- popup review sebelum diterima ---- */
@@ -3081,16 +3101,18 @@ window.bmTerima=id=>{const b=BM.find(x=>x.id==id);if(!b)return;
  AO={};AOE=0;
  const bukti=/^https:\/\//.test(b.bukti)?`<a href="${esc(b.bukti)}" target=_blank rel=noopener>Lihat bukti transfer</a>`:'<span style="color:#d92d36">Bukti transfer tidak ditemukan</span>';
  $('#mb').innerHTML=`<div class=edt><div class=edt-h><i class=edt-av>${esc((b.nama||'?')[0].toUpperCase())}</i><div class=edt-t><small>Review booking masuk</small><h3>${esc(b.nama)}</h3><p>${esc([b.paket,b.tgl].filter(Boolean).join(' · '))}</p></div><button class=ib2 onclick=cl()>${ICON.close}</button></div>
- <div class=edt-b><div class=bm-info><b>Cek dulu sebelum diterima.</b> Pastikan bukti DP valid dan jadwal tidak bentrok. Semua kolom di bawah masih bisa diedit.<br>Harga paket <b>${rp(harga)}</b> · DP masuk <b>${rp(masuk)}</b> · Kekurangan <span class=k>${rp(Math.max(harga-masuk,0))}</span><br>${bukti}${b.email?' · '+esc(b.email):''}${b.tiktok?' · TikTok: '+esc(b.tiktok):''}${b.catatan?'<br>Catatan klien: '+esc(b.catatan):''}</div>${form2(c)}</div>
+ <div class=edt-b><div class=bm-warn id=bmFg>Pilih fotografer (FG) dulu. Booking belum bisa diterima sebelum FG ditentukan.</div><div class=bm-info><b>Cek dulu sebelum diterima.</b> Pastikan bukti DP valid dan jadwal tidak bentrok. Semua kolom di bawah masih bisa diedit.<br>Harga paket <b>${rp(harga)}</b> · DP masuk <b>${rp(masuk)}</b> · Kekurangan <span class=k>${rp(Math.max(harga-masuk,0))}</span><br>${bukti}${b.email?' · '+esc(b.email):''}${b.tiktok?' · TikTok: '+esc(b.tiktok):''}${b.catatan?'<br>Catatan klien: '+esc(b.catatan):''}</div>${form2(c)}</div>
  <div class=edt-f><button onclick=cl()>Batal</button><button class=p id=bmOk onclick="bmSimpan('${esc(b.id)}')">${ICON.check} Terima &amp; masukkan ke Client</button></div></div>`;
- $('#m').style.display='flex'};
+ $('#m').style.display='flex';
+ const fg=$('#f_fl'),ok=$('#bmOk'),w=$('#bmFg'),cek=()=>{const k=!!fg.value;ok.disabled=!k;w.hidden=k;fg.closest('label').classList.toggle('bm-need',!k)};
+ fg.addEventListener('change',cek);cek()};
 window.bmSimpan=async id=>{const b=BM.find(x=>x.id==id);if(!b)return;const o={};
  K.forEach(k=>{const e=$('#f_'+k);o[k]=e?e.value:''});['masuk','harga','fee'].forEach(k=>o[k]=+o[k]||0);
- if(!o.nama)return toast('Nama wajib diisi');if(!o.tgl)return toast('Tanggal wajib diisi');
+ if(!o.fl)return toast('Pilih fotografer (FG) dulu');if(!o.nama)return toast('Nama wajib diisi');if(!o.tgl)return toast('Tanggal wajib diisi');
  const p=D.packages.find(p=>p.nama==o.paket);if(p)o.harga=+p.harga;
  Object.assign(o,{id:b.id,email:b.email||'',fak:b.fak||'',tiktok:b.tiktok||'',mua:b.mua||'',attire:b.attire||'',catatan:b.catatan||'',bukti:b.bukti||'',hari:hari(o.tgl),feePaid:false,addons:'[]',addon:0});
  const btn=$('#bmOk');if(btn){btn.disabled=true;btn.textContent='Memproses...'}
- if(!(await status(b,'diterima'))){if(btn){btn.disabled=false;btn.innerHTML=ICON.check+' Terima &amp; masukkan ke Client'}return}
+ if(!(await status(b,'diterima'))){if(btn){btn.disabled=false;btn.innerHTML=ICON.check+' Terima & masukkan ke Client'}return}
  if(!D.clients.some(c=>c.id==o.id))D.clients.push(o);persist();cl();addRow(o);render();
  toast('✓ Masuk daftar Client. Lanjut kirim konfirmasi ke klien.')};
 window.bmKonfirmasi=id=>{const b=BM.find(x=>x.id==id);if(!b)return;const c=D.clients.find(x=>x.id==id)||b,h=+c.harga||hrg(b);
