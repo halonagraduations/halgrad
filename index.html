@@ -832,7 +832,7 @@ async function linkSyncAll(){if(!D.sel.length)return toast(T('Belum ada link','N
 async function lkTest(){const e=$('#lkst');if(!e)return;const u=D.settings.url;if(!u){e.textContent='⚠ '+T('URL Apps Script belum diisi','Apps Script URL is empty');return}e.textContent='⏳ ...';
  try{const r=await fetch(u+(u.includes('?')?'&':'?')+'action=getLink&code=TEST0000&t='+Date.now()),j=await r.json();e.textContent=j.v>=2?'✓ '+T('Apps Script versi 2 aktif. Tinggal pastikan token benar lewat "Sinkronkan".','Apps Script v2 is active. Use "Sync" to verify the token.'):'⚠ '+T('Apps Script masih versi lama atau LinkExpiry belum terpasang'+(j.error?' ('+j.error+')':'')+'. Tempel LinkExpiry.gs v2, lalu Deploy > Manage deployments > New version.','Apps Script is outdated or LinkExpiry is not installed'+(j.error?' ('+j.error+')':'')+'. Paste LinkExpiry.gs v2, then Deploy > Manage deployments > New version.')}
  catch(err){e.textContent='⚠ '+T('Tidak bisa terhubung: ','Cannot connect: ')+err.message}}
-function selExt(id){const o=sel1(id);if(!o)return;const n=selDays()||7,t=ymd(new Date()),b=o.x&&o.x>t?o.x:t;o.x=addD(b,n);persist();render();const d=fTgl(o.x);toast('⏳ '+T('Memperpanjang...','Extending...'));linkSync(o,1).then(ok=>toast(ok?'✓ '+T('Diperpanjang s.d. ','Extended until ')+d+' · '+T('link yang sama langsung aktif, tidak perlu kirim ulang','the same link works right away, no need to resend'):'⚠ '+T('Diperpanjang s.d. '+d+' di aplikasi, tapi server belum tersinkron ('+(window.__lkErr||'?')+'). Kirim ulang link terbaru.','Extended until '+d+' in the app, but the server is not synced ('+(window.__lkErr||'?')+'). Resend the latest link.')))}
+function selExt(id){const o=sel1(id);if(!o)return;const n=selDays()||7,t=ymd(new Date()),b=o.x&&o.x>t?o.x:t;o.x=addD(b,n);o.ext=1;persist();render();const d=fTgl(o.x);toast('⏳ '+T('Memperpanjang...','Extending...'));linkSync(o,1).then(ok=>toast(ok?'✓ '+T('Diperpanjang s.d. ','Extended until ')+d+' · '+T('link yang sama langsung aktif, tidak perlu kirim ulang','the same link works right away, no need to resend'):'⚠ '+T('Diperpanjang s.d. '+d+' di aplikasi, tapi server belum tersinkron ('+(window.__lkErr||'?')+'). Kirim ulang link terbaru.','Extended until '+d+' in the app, but the server is not synced ('+(window.__lkErr||'?')+'). Resend the latest link.')))}
 function selTierSave(a){D.settings.selTiers=a;save()}
 function selTierSet(i,k,v){const a=selTiers();if(!a[i])return;a[i][k]=Math.max(0,Math.round(+v||0));selTierSave(a.filter(x=>x.n>0));render()}
 function selTierDel(i){const a=selTiers();a.splice(i,1);selTierSave(a);render()}
@@ -2703,18 +2703,21 @@ function rows(){
   const o=r.o,c=r.c,pk=r.imp?r.pk:(o&&D.picks&&D.picks[o.id]),v=o&&VW[o.id];r.pk=pk;r.v=v;
   const last=v?ts(v.last):0,live=last&&NOW()-last<LIVE;
   let k,l;
+  const sd=(c&&c.tgl)||(o&&o.d)||'',lewat7=sd&&addD(sd,7)<t,diperpanjang=o&&o.ext&&o.x&&o.x>=t,dilihat=v&&(+v.visits||0)>0;
   if(pk){k='done';l=T('Sudah memilih','Submitted')+((+pk.count||0)?' · '+pk.count+T(' foto',' photos'):'')}
   else if(o&&o.x&&t>o.x){k='exp';l=T('Kedaluwarsa','Expired')}
+  else if(lewat7&&!diperpanjang&&!(dilihat&&NOW()-ts(v.last)<7*864e5)){k='exp';l=T('Kedaluwarsa · lewat ','Expired · ')+Math.round((new Date(t)-new Date(sd))/864e5)+T(' hari',' days')}
+  else if(sd&&sd>t&&!dilihat){k='belum';l=T('Belum sesi · ','Session on ')+String(fTgl(sd)).replace(/^[^,]+,\s*/,'').replace(/\s\d{4}$/,'')}
   else if(o&&v&&(+v.visits||0)>0){const dr=+v.draft||0;k=live?'live':'viewing';l=live?(dr?T('Sedang memilih · ','Picking now · ')+dr+T(' foto',' photos'):T('Sedang dilihat sekarang','Viewing right now')):(dr?T('Belum dikirim · ','Not sent · ')+dr+T(' foto dipilih',' picked'):T('Sudah dibuka, belum kirim pilihan','Opened, not submitted yet'))}
   else if(o){k='unopened';l=SV.okAt?T('Link belum dibuka','Link not opened yet'):T('Link siap dikirim','Link ready')}
   else if(c&&c.tgl&&c.tgl>t){k='belum';l=T('Belum sesi foto','Session not held yet')}
-  else{k='nolink';l=T('Link belum dibuat','Link not created')}
+  else{k='nolink';l=c&&!folderId(c)?T('Menunggu folder Drive','Waiting for Drive folder'):T('Menyiapkan link...','Preparing link...')}
   r.k=k;r.l=l;
  });
- const pr={live:0,viewing:1,unopened:2,nolink:3,belum:4,exp:5,done:6};
+ const pr={live:0,viewing:1,unopened:2,nolink:3,belum:4,done:5,exp:6};
  R.sort((a,b)=>pr[a.k]-pr[b.k]||String(b.c&&b.c.tgl||b.o&&b.o.d||'').localeCompare(String(a.c&&a.c.tgl||a.o&&a.o.d||'')));
  return R}
-const CH=()=>[['all',T('Semua','All')],['belum',T('Belum sesi','No session yet')],['nolink',T('Belum ada link','No link')],['unopened',T('Link belum dibuka','Not opened')],['viewing',T('Sedang dilihat','Viewing')],['done',T('Sudah memilih','Submitted')],['exp',T('Kedaluwarsa','Expired')]];
+const CH=()=>[['all',T('Semua','All')],['belum',T('Belum sesi','No session yet')],['unopened',T('Link belum dibuka','Not opened')],['viewing',T('Sedang dilihat','Viewing')],['done',T('Sudah memilih','Submitted')],['exp',T('Kedaluwarsa','Expired')]];
 const inF=(r,f)=>f=='all'||r.k==f||(f=='viewing'&&r.k=='live');
 function bar(R){
  const warn=!SV.okAt&&(SV.err||D.settings.url)?`<div class="sv-note w">⚠ ${T('Data "dilihat / berapa lama" belum aktif','"Viewed / duration" data is not active yet')}${SV.err?' ('+esc(SV.err)+')':''}. ${T('Tempel TrackView.gs ke Apps Script lalu Deploy > New version. Status lain tetap jalan.','Paste TrackView.gs into Apps Script and Deploy > New version. Other statuses still work.')}</div>`:'';
@@ -2747,7 +2750,7 @@ function card(r){
   <div class=sv-ac><button onclick="pkCopy('${id}')">${ICON.copy} ${T('Salin nama file','Copy names')}</button><button onclick="pkWA('${id}')">${ICON.wa} ${T('Konfirmasi ke Client','Confirm to Client')}</button>${f?`<a href="https://drive.google.com/drive/folders/${f}" target=_blank><button>${ICON.folder} Drive</button></a>`:''}<button class="d" onclick="svPkClr('${id}')">${ICON.trash} ${T('Hapus daftar pilihan','Delete pick list')}</button></div></div>`}
  return `<div class="card sv-it${(F.match(/<div>/g)||[]).length>2?' sv-many':''}"><div class=sv-top><i class=sx-av>${esc(ini)}</i><div class=sv-who><b>${esc(r.n)}</b>${c&&!r.imp?`<span class="sv-fg${c.fl?'':' no'}" title="${T('Fotografer','Photographer')}">${ICON.camera}${c.fl?esc(c.fl):T('FG belum diisi','No FG yet')}</span>`:''}<small>${esc(sub.join(' · '))||'&nbsp;'}</small></div><span class="sv-st ${r.k}">${r.l}</span></div>${LV}${(F||B.length)?`<div class=sv-r2>${F?`<div class=sv-facts>${F}</div>`:''}${B.length?`<div class=sv-ac>${B.join('')}</div>`:''}</div>`:''}${det}</div>`}
 function list(R){const q=SV.q.trim().toLowerCase(),L=R.filter(r=>inF(r,SV.f)&&(!q||String(r.n||'').toLowerCase().includes(q)||String(r.c&&r.c.univ||'').toLowerCase().includes(q)));
- return L.length?L.map(card).join(''):`<div class="card sx-emp">${ICON.camera}<b>${T('Tidak ada client di filter ini','No clients in this filter')}</b><small>${T('Ganti filter atau kata pencarian.','Change the filter or search.')}</small></div>`}
+ return L.length?L.map((r,i)=>(r.k=='exp'&&SV.f!='exp'&&(i==0||L[i-1].k!='exp')?`<div class=sv-sep><span>${T('Kedaluwarsa','Expired')} · ${T('sesi lewat lebih dari 7 hari','session over 7 days ago')} (${L.filter(x=>x.k=='exp').length})</span></div>`:'')+card(r)).join(''):`<div class="card sx-emp">${ICON.camera}<b>${T('Tidak ada client di filter ini','No clients in this filter')}</b><small>${T('Ganti filter atau kata pencarian.','Change the filter or search.')}</small></div>`}
 window.svDraw=function(){const R=rows(),b=document.getElementById('svBar'),l=document.getElementById('svList'),u=document.getElementById('svUpd');if(!b||!l)return;b.innerHTML=bar(R);l.innerHTML=list(R);if(u)u.textContent=SV.at?T('Diperbarui ','Updated ')+clk(SV.at):''};
 window.svF=f=>{SV.f=f;svDraw()};window.svQ=q=>{SV.q=q;svDraw()};window.svTog=id=>{SV.open[id]=!SV.open[id];svDraw()};
 window.svPkClr=async function(id){const pk=D.picks&&D.picks[id];if(!pk)return;const o=(D.sel||[]).find(x=>x.id==id),nm=(o&&o.n)||pk.n||'client',n=+pk.count||pkFiles(pk).length;
@@ -3408,13 +3411,13 @@ html body #pgh .live.err u{background:#d92d36}
 i.sv-sp.sv-main{width:132px}
 .sv-pk .sv-ac button.d{color:#e04848}
 @media(min-width:1001px){
- .sv-it{display:grid!important;grid-template-columns:36px minmax(0,1fr) 190px 178px auto;align-items:center;column-gap:16px;row-gap:6px;padding:12px 16px}
+ .sv-it{display:grid!important;grid-template-columns:36px minmax(0,1fr) 180px 196px auto;align-items:center;column-gap:16px;row-gap:6px;padding:12px 16px}
  .sv-it .sv-top,.sv-it .sv-r2{display:contents}
  .sv-it .sx-av{grid-column:1;grid-row:1;width:36px;height:36px}
  .sv-it .sv-who{grid-column:2;grid-row:1}
  .sv-it .sv-facts{grid-column:3;grid-row:1;flex-direction:column;gap:1px;max-width:none;border:0;padding:0;margin:0}
  .sv-it.sv-many .sv-facts{grid-column:2/-1;grid-row:2;flex-direction:row;gap:2px 20px;border-top:1px solid var(--bd);padding-top:8px}
- .sv-it .sv-st{grid-column:4;grid-row:1;justify-self:start;margin:0;white-space:nowrap;max-width:178px;overflow:hidden;text-overflow:ellipsis}
+ .sv-it .sv-st{grid-column:4;grid-row:1;justify-self:start;margin:0;white-space:nowrap;max-width:196px;overflow:hidden;text-overflow:ellipsis}
  .sv-it .sv-ac{grid-column:5;grid-row:1}
  .sv-it .sv-lv,.sv-it .sv-pk{grid-column:2/-1;grid-row:3}
  .sv-it .sv-pk .sv-ac{justify-content:flex-start;flex-wrap:wrap}
@@ -3426,5 +3429,10 @@ i.sv-sp.sv-main{width:132px}
  .sv-who b{display:block;margin:0 0 3px}
  .sv-fg{margin-bottom:2px}
 }
+
+.sv-sep{display:flex;align-items:center;gap:12px;margin:22px 4px 10px;color:var(--mu);font-size:12px;font-weight:600;letter-spacing:.02em}
+.sv-sep:before,.sv-sep:after{content:'';flex:1;height:1px;background:var(--bd)}
+.sv-it:has(.sv-st.exp){opacity:.72}
+.sv-it:has(.sv-st.exp):hover{opacity:1}
 </style>
 </body></html>
