@@ -265,7 +265,7 @@ tr.sep td b{color:var(--tx);font-weight:600;margin-left:8px;letter-spacing:0;tex
 .fdd>summary::-webkit-details-marker{display:none}.fdd>summary::after{content:'\25BE';color:var(--mu);transition:transform .25s}
 .fdd[open]>summary::after{transform:rotate(180deg)}.fdd .fdb{margin-top:14px}.fdd .fdb h4{margin:18px 0 8px;font-size:13px;color:var(--mu);font-weight:600}
 .ib.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-</style><script>var SELURL='';window.qpParse=function(){var q=new URLSearchParams(location.search),f=(q.get('folder')||'').trim();if(!f)return null;
+</style><script>var SELURL='https://halonaselector.vercel.app';window.qpParse=function(){var q=new URLSearchParams(location.search),f=(q.get('folder')||'').trim();if(!f)return null;
 var m=f.match(/folders\/([\w-]+)/)||f.match(/[?&]id=([\w-]+)/);if(m)f=m[1];
 var MN={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,aug:8,ags:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12},p2=function(n){return String(n).padStart(2,"0")},fy=function(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())},tg=(q.get('tgl')||'').trim(),d='',a=tg.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
 if(a)d=a[1]+'-'+p2(a[2])+'-'+p2(a[3]);else{a=tg.match(/(\d{1,2})\s+([A-Za-z]+)\.?(?:\s+(\d{4}))?/);if(a&&MN[a[2].slice(0,3).toLowerCase()]){var mo=MN[a[2].slice(0,3).toLowerCase()],now=new Date(),y=+a[3]||now.getFullYear();if(!a[3]&&new Date(y,mo-1,+a[1])-now>60*864e5)y--;d=y+'-'+p2(mo)+'-'+p2(a[1])}}
@@ -539,7 +539,7 @@ async function api(body){let url=D.settings.url;if(!url)throw Error(T('Isi URL A
  if(j.error){if(j.error=='Kunci salah')localStorage.removeItem('hs_key');throw Error(j.error)}return j}
 async function pull(){let need=0;
  try{st='⏳ Sinkron...';hd();const j=await api(),{url,lang,theme}=D.settings;
-  if(!(j.clients?.length||j.freelancers?.length||j.packages?.length)&&(D.clients.length||D.packages.length))return push();
+  if(!j.clients?.length&&D.clients.length)return push(); /* sheet client kosong: jangan kosongkan data di browser, kirim balik ke sheet */
   const raw=j.clients||[];D.clients=raw.map(normC);if(raw.some((c,i)=>!String(c.id||'').trim()||c.tgl!==D.clients[i].tgl||String(c.pukul)!==D.clients[i].pukul||(!(+c.harga)&&D.clients[i].harga)))need=1;
   if(j.freelancers?.length)D.freelancers=j.freelancers;else need=1;D.freelancers=D.freelancers||[];D.clients.forEach(c=>{if(c.fl&&!D.freelancers.some(f=>f.nama==c.fl)){D.freelancers.push({id:uid(),nama:c.fl,wa:''});need=1}});
   if(j.packages?.length)D.packages=j.packages.map(p=>({...p,harga:+p.harga||0}));else need=1;
@@ -850,11 +850,11 @@ function selQuotaCard(){const tr=selTiers(),dy=selDays();
  <small id=lkst style="display:block;margin-top:8px;color:var(--mu)"></small>
  <small style="color:var(--mu)">${T('Dihitung dari tanggal link dibuat dan bisa diubah per link saat Generate Link. Link kedaluwarsa tidak bisa dipakai client. Perpanjangan dari tab Selector berlaku untuk link yang sama (butuh Code.gs terbaru), tanpa kirim ulang.','Counted from the date the link is created, and can be changed per link when generating. Expired links cannot be used. Extending from the Selector tab applies to the same link (needs the latest Code.gs), no resend needed.')}</small></div>`}
 const fid=s=>(s.match(/folders\/([\w-]+)/)||s.match(/[?&]id=([\w-]+)/)||s.match(/^([\w-]{15,})$/)||[])[1],
-selBase=()=>String(D.settings.selUrl||SELURL||(location.protocol.startsWith('http')?location.origin+location.pathname:'')).trim().replace(/\/+$/,''),
-selPayload=o=>({i:o.id,n:o.n,f:o.f,m:o.m,u:D.settings.url,v:D.settings.vendor,t:D.settings.theme,k:o.k,d:o.d,a:D.settings.admin,pl:D.settings.pal,fm:selFmtGet(),q:selTiers().map(t=>[t.n,t.p]),x:o.x||''}),
+selBase=()=>{let u=String(D.settings.selUrl||'').trim();try{if(!/^https:\/\//.test(u)||new URL(u).hostname===location.hostname)u=''}catch(e){u=''}return String(u||SELURL).trim().replace(/\/+$/,'')},
+selPayload=o=>({i:o.id,n:o.n,f:o.f,m:(+o.m||(window.kuotaFoto?kuotaFoto(o.k):0)||0),u:D.settings.url,v:D.settings.vendor,t:D.settings.theme,k:o.k,d:o.d,a:D.settings.admin,pl:D.settings.pal,fm:selFmtGet(),q:selTiers().map(t=>[t.n,t.p]),x:o.x||''}),
 selTgl=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?(+m[3])+' '+['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][+m[2]-1]+' '+m[1]:''},
 selLong=o=>{const q=new URLSearchParams(),pr=(k,v)=>{if(v!==undefined&&v!==null&&String(v)!=='')q.set(k,v)};
- pr('folder',o.f);pr('nama',o.n);pr('paket',o.k);pr('kuota',o.m);pr('tgl',selTgl(o.d));pr('vendor',D.settings.vendor);pr('wa',String(D.settings.admin||'').replace(/\D/g,''));pr('exp',o.x);pr('id',o.id);pr('api',D.settings.url);
+ pr('folder',o.f);pr('nama',o.n);pr('paket',o.k);pr('kuota',+o.m||(window.kuotaFoto?kuotaFoto(o.k):0)||'');pr('tgl',selTgl(o.d));pr('vendor',D.settings.vendor);pr('wa',String(D.settings.admin||'').replace(/\D/g,''));pr('exp',o.x);pr('id',o.id);pr('api',D.settings.url);
  if(D.settings.theme==='dark')pr('t','dark');
  const pl=D.settings.pal;if(pl){let po=null;try{po=typeof pl=='string'?JSON.parse(pl):pl}catch(e){}if(po&&Object.keys(po).length==1&&po.id)pr('pal',po.id);else pr('pl',typeof pl=='string'?pl:JSON.stringify(pl))}
  const fm=selFmtGet();if(fm)pr('fm',JSON.stringify(fm));
@@ -865,7 +865,7 @@ selSlug=(t,fb)=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').to
 selDSlug=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?(+m[3])+['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'][+m[2]-1]+m[1]:'sesi'},
 selCode=o=>{if(!o.cd){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(9);crypto.getRandomValues(b);o.cd=[...b].map(x=>A[x%32]).join('')}return o.cd},
 selShortUrl=o=>selBase()+'/'+selSlug(o.n,'client')+'/'+selDSlug(o.d)+'/'+selSlug(o.k,'paket')+'/'+selCode(o),
-selLink=o=>selLong(o),sel1=id=>D.sel.find(o=>o.id==id);
+selLink=o=>{if(!selBase()){const u=(prompt(T('Alamat halaman Photo Selector belum diisi.\nTempel alamat selector yang sudah di-hosting (contoh: https://namamu.github.io/halonaselector/):','Photo Selector page URL is empty. Paste the hosted selector URL:'))||'').trim();if(/^https:\/\//.test(u)){D.settings.selUrl=u;save()}else{toast('⚠ '+T('Isi URL halaman Photo Selector di menu Selector dulu','Set the Photo Selector page URL first'),7000)}}return selLong(o)},sel1=id=>D.sel.find(o=>o.id==id);
 function genSel(){const n=$('#sn').value.trim(),f=fid($('#sl').value.trim());if(!n||!f)return toast(T('Isi nama client & link folder Drive yang valid','Enter client name & valid Drive folder link'));const dy=Math.max(0,Math.round(+(($('#sx')||{}).value)||0));D.sel.push({id:uid(),n,f,m:+$('#sm').value||0,k:$('#sk').value,d:$('#sd').value,at:ymd(new Date()),x:dy>0?addD(ymd(new Date()),dy):''});persist();render();linkSync(D.sel[D.sel.length-1],1)}
 const cpSel=async id=>{const o=sel1(id);if(!o)return;await selReady(o);const l=selWarn(o);navigator.clipboard.writeText(l);if(!/\?pick=/.test(l))toast('✓ Link copied')},waSel=async id=>{const o=sel1(id),c=D.clients.find(c=>c.nama==o.n),w=window.open('','_blank'),l=(await selReady(o),selWarn(o)),u=wa(c&&c.wa,`Halo ${o.n}, silakan pilih foto wisuda Anda di link berikut:\n${l}\n\nTap foto favorit, lalu tekan "Kirim Pilihan". Terima kasih - ${D.settings.vendor}`);if(w)w.location.href=u;else open(u,'_blank')},delSel=id=>{if(confirm(T('Hapus link ini?','Delete link?'))){D.sel=D.sel.filter(o=>o.id!=id);persist();render()}};
 async function getPick(id){const e=$('#pr_'+id);e.innerHTML='⏳';try{const r=await fetch(D.settings.url+'?action=getPicks&id='+id+'&t='+Date.now()),j=await r.json();if(j.error)throw Error(j.error);const p=(j.picks||[]).slice(-1)[0];e.innerHTML=p?`<div style="margin-top:10px"><b>${p.count} ${T('foto dipilih','photos selected')}</b> <small style="color:var(--mu)">${esc(p.at)}</small>${p.note?`<div>${ICON.note} ${esc(p.note)}</div>`:''}<textarea rows=3 readonly style="margin-top:6px">${esc(p.files)}</textarea><div class=row><button onclick="navigator.clipboard.writeText(this.parentNode.previousSibling.value);toast('✓ Copied')">${ICON.copy} ${T('Copy nama file','Copy filenames')}</button></div></div>`:`<small style="color:var(--mu)">${T('Client belum mengirim pilihan.','No selection yet.')}</small>`}catch(x){e.innerHTML=`<small class=d>✗ ${esc(x.message)}</small>`}}
@@ -1968,7 +1968,7 @@ function tbInit(){
 {const _r10=render;render=function(){_r10.apply(this,arguments);try{tbInit()}catch(x){}}}
 
 /* ---- Photo selector: pilih client -> folder Drive, paket, kuota foto, tanggal otomatis ---- */
-const kuotaFoto=pk=>{const p=D.packages.find(x=>x.nama==pk),m=p&&String(p.desc||'').match(/(\d+)\s*pcs/i);return m?+m[1]:0};
+const kuotaFoto=pk=>{const n=String(pk||'').trim().toLowerCase(),p=D.packages.find(x=>String(x.nama||'').trim().toLowerCase()==n),d=p?String(p.desc||''):'',m=d.match(/(\d+)\s*(?:edited|edit)\b/i)||d.match(/(\d+)\s*(?:pcs|foto|photos?)\b/i);return m?+m[1]:0};window.kuotaFoto=kuotaFoto;
 selAuto=function(){const el=$('#sn');if(!el)return;const c=D.clients.find(c=>c.nama==el.value.trim());if(!c)return;
  if($('#sk')&&c.paket)$('#sk').value=c.paket;if($('#sd')&&c.tgl)$('#sd').value=c.tgl;
  if($('#sl'))$('#sl').value=c.folderUrl||'';
@@ -3306,4 +3306,82 @@ html body #pgh .live u{flex:none}
 }
 @media (max-width:360px){html body #hd .ib[title="Language"]{display:none}}
 </style>
+<style id="halona-rapi-2">
+/* --- status sinkron: pindah ke titik kecil di tombol sinkron; teks hanya muncul saat error --- */
+html body #pgh .live{display:none!important}
+html body #pgh .live.err{display:inline-flex!important;color:#d92d36;background:color-mix(in srgb,#d92d36 10%,var(--card))}
+html body #pgh .live.err u{background:#d92d36}
+#hd .ib[data-s]{position:relative}
+#hd .ib[data-s]::after{content:'';position:absolute;right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;border:2px solid var(--card);background:#2fa65a}
+#hd .ib[data-s=err]::after{background:#d92d36}
+#hd .ib[data-s=busy]::after{background:var(--ac);animation:pl 1.2s infinite}
+#hd .ib[data-s=""]::after{display:none}
+/* --- kotak cari: selalu terlihat dengan petunjuk --- */
+@media (min-width:761px){
+ html body #hd .sr{width:300px!important;justify-content:flex-start!important;padding:0 16px!important;gap:10px!important;position:relative;cursor:text}
+ html body #hd .sr:focus-within{width:360px!important}
+ html body #hd .sr input{width:100%!important;min-width:0;font-size:13.5px}
+ html body #hd .sr kbd{flex:none;font:600 11px/1 inherit;color:var(--mu);border:1px solid var(--bd);border-radius:6px;padding:3px 6px}
+ html body #hd .sr:focus-within kbd{display:none}
+}
+@media (max-width:760px){html body #hd .sr kbd{display:none}}
+.sr-res{position:fixed;z-index:60;background:var(--card);border-radius:18px;box-shadow:0 24px 60px -20px #0004;border:1px solid var(--bd);padding:6px;max-height:60vh;overflow:auto;display:none}
+.sr-res.on{display:block}
+.sr-res h6{margin:8px 10px 4px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.sr-res button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:none;padding:9px 10px;border-radius:12px;text-align:left;cursor:pointer;color:var(--tx);font:inherit}
+.sr-res button:hover,.sr-res button.on{background:var(--h2,var(--pn))}
+.sr-res button i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;background:color-mix(in srgb,var(--ac) 15%,transparent);color:var(--ac)}
+.sr-res button span{min-width:0;display:flex;flex-direction:column}
+.sr-res button b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr-res button small{color:var(--mu);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr-res p{margin:10px;color:var(--mu);font-size:12.5px}
+</style>
+<script id="halona-rapi-2js">
+(function(){
+ const nrm=s=>String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+ let box,hasil=[],aktif=-1;
+ function posisi(){const sr=document.querySelector('#hd .sr');if(!sr||!box)return;const r=sr.getBoundingClientRect(),w=Math.min(Math.max(r.width,340),innerWidth-24);
+  box.style.top=(r.bottom+8)+'px';box.style.left=Math.max(12,Math.min(r.right-w,innerWidth-w-12))+'px';box.style.width=w+'px'}
+ function tgl(c){try{return c.tgl?new Date(c.tgl+'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):''}catch(e){return c.tgl||''}}
+ function cari(q){q=nrm(q).trim();if(!box){box=document.createElement('div');box.className='sr-res';document.body.appendChild(box)}
+  if(!q){box.classList.remove('on');return}
+  const cl=(D.clients||[]).filter(c=>nrm([c.nama,c.univ,c.fak,c.lokasi,c.paket,c.fl,c.wa,c.ig,c.tgl].join(' ')).includes(q))
+   .sort((a,b)=>String(b.tgl||'').localeCompare(String(a.tgl||''))).slice(0,6);
+  const fl=(D.freelancers||[]).filter(f=>nrm([f.nama,f.wa,f.email].join(' ')).includes(q)).slice(0,3);
+  const nm=(D.packages||[]).filter(p=>nrm(p.nama).includes(q)).slice(0,2);
+  hasil=[...cl.map(c=>({t:'c',x:c})),...fl.map(f=>({t:'f',x:f})),...nm.map(p=>({t:'p',x:p}))];aktif=hasil.length?0:-1;
+  const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let h='',i=0;const it=(ic,b,sm)=>`<button type=button data-i=${i} class="${i++===aktif?'on':''}"><i>${e(ic)}</i><span><b>${e(b)}</b><small>${e(sm)}</small></span></button>`;
+  if(cl.length)h+='<h6>Client</h6>'+cl.map(c=>it((c.nama||'?')[0].toUpperCase(),c.nama,[tgl(c),c.univ,c.paket,c.fl&&'FG '+c.fl].filter(Boolean).join(' · '))).join('');
+  if(fl.length)h+='<h6>Freelance</h6>'+fl.map(f=>it((f.nama||'?')[0].toUpperCase(),f.nama,((D.clients||[]).filter(c=>c.fl==f.nama).length)+' sesi'+(f.wa?' · '+f.wa:''))).join('');
+  if(nm.length)h+='<h6>Paket</h6>'+nm.map(p=>it('P',p.nama,'Lihat client paket ini')).join('');
+  h+=`<p>${hasil.length?'Enter untuk buka · ':''}Tekan <b>Enter</b> tanpa memilih untuk lihat semua hasil di Data Client</p>`;
+  if(!hasil.length)h='<p>Tidak ada client, freelance, atau paket yang cocok.</p>';
+  box.innerHTML=h;posisi();box.classList.add('on')}
+ function buka(k){const r=hasil[k];if(!r)return;box.classList.remove('on');const inp=document.querySelector('#hd .sr input');
+  if(r.t=='c'){try{dtl(r.x.id)}catch(e){Q=r.x.nama;go('clients')}}
+  else if(r.t=='f'){Q='';go('freelance')}
+  else{Q=r.x.nama;go('clients')}
+  if(inp)inp.blur()}
+ function pasang(){const sr=document.querySelector('#hd .sr'),inp=sr&&sr.querySelector('input');if(!inp||inp.dataset.hl)return;inp.dataset.hl=1;
+  inp.placeholder=D.settings.lang=='en'?'Search client, campus, freelancer…':'Cari client, kampus, FG, WA…';inp.onchange=null;
+  if(!sr.querySelector('kbd'))sr.insertAdjacentHTML('beforeend','<kbd>/</kbd>');
+  inp.addEventListener('input',()=>cari(inp.value));inp.addEventListener('focus',()=>inp.value&&cari(inp.value));
+  inp.addEventListener('keydown',ev=>{if(!box||!box.classList.contains('on'))return;
+   if(ev.key=='ArrowDown'||ev.key=='ArrowUp'){ev.preventDefault();if(!hasil.length)return;aktif=(aktif+(ev.key=='ArrowDown'?1:-1)+hasil.length)%hasil.length;box.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==aktif))}
+   else if(ev.key=='Enter'){ev.preventDefault();if(aktif>=0&&ev.target.value.trim()&&hasil[aktif]&&!ev.shiftKey)buka(aktif);else{box.classList.remove('on');Q=inp.value;go('clients')}}
+   else if(ev.key=='Escape'){box.classList.remove('on');inp.blur()}})}
+ document.addEventListener('mousedown',e=>{if(!box)return;const b=e.target.closest('.sr-res button');if(b){e.preventDefault();buka(+b.dataset.i)}else if(!e.target.closest('.sr-res,#hd .sr'))box.classList.remove('on')});
+ addEventListener('resize',posisi);addEventListener('scroll',posisi,true);
+ function statusSinkron(){const b=document.querySelector('#hd button[onclick="syncNow()"]'),s=(typeof st=='string'?st:'')||'';
+  const k=s.startsWith('⏳')?'busy':s.startsWith('✗')?'err':s?'ok':'';
+  if(b){b.dataset.s=k;b.title=(s||'Live')+' · klik untuk sinkron ulang'}
+  const lv=document.querySelector('#pgh .live');if(lv)lv.classList.toggle('err',k=='err')}
+ const _hd=hd;hd=function(){const inp=document.querySelector('#hd .sr input'),fokus=inp&&document.activeElement===inp,val=inp&&inp.value;
+  if(fokus)return statusSinkron(); /* jangan ganggu saat sedang mengetik */
+  _hd.apply(this,arguments);pasang();statusSinkron()};
+ const _pg=window.pgh;if(typeof _pg=='function'){pgh=function(){_pg.apply(this,arguments);statusSinkron()}}
+ try{hd()}catch(e){}
+})();
+</script>
 </body></html>
