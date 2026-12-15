@@ -397,6 +397,11 @@ window.__CL=/[?&](pick|folder)=/.test(location.search)</script><style>/* ===== v
  addEventListener('pagehide',function(){send('beat',1)});
  send('open')};})();
 </script>
+<style id=halona-av>
+html body .bm-av{position:relative;overflow:hidden;font-style:normal!important;font-weight:700;letter-spacing:.02em;flex:none}
+html body .bm-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+html body .bm-av img.ok{opacity:1}
+</style>
 </head><body>
 <style>
 #pinov,#pinov *{font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;box-sizing:border-box}
@@ -3148,9 +3153,12 @@ window.bmKonfirmasi=id=>{const b=BM.find(x=>x.id==id);if(!b)return;const c=D.cli
  open(wa(c.wa||b.wa,`Halo ${c.nama||b.nama}, booking kamu di ${D.settings.vendor} sudah DIKONFIRMASI ✅\nPaket: ${c.paket||b.paket}\nJadwal: ${hari(c.tgl||b.tgl)}, ${c.tgl||b.tgl} ${c.pukul||b.pukul}\nLokasi: ${c.lokasi||b.lokasi||'-'}\nDP: ${rp(+c.masuk||0)}\nSisa pelunasan: ${rp(Math.max(h-(+c.masuk||0),0))}`));
  status(b,'dikonfirmasi')};
 window.bmTolak=id=>pinAsk('PIN untuk tolak booking',()=>{const b=BM.find(x=>x.id==id);if(b&&confirm('Tolak booking '+b.nama+'?'))status(b,'ditolak')},true,'',PINHAPUS());
+const igU=v=>String(v||'').trim().replace(/^.*instagram\.com\//i,'').replace(/^@/,'').split(/[\/?#\s]/)[0].toLowerCase().replace(/[^a-z0-9._]/g,'');
+const bmAv=b=>{const ini=esc((String(b.nama||'').trim()[0]||'?').toUpperCase()),u=igU(b.ig);
+ return `<span class=bm-av title="${u?'@'+esc(u):''}">${ini}${u?`<img src="https://unavatar.io/instagram/${encodeURIComponent(u)}?fallback=false" alt="" loading=lazy referrerpolicy=no-referrer onload="this.classList.add('ok')" onerror="this.remove()">`:''}</span>`};
 function kartu(){
  const item=b=>{const h=hrg(b),m=+b.masuk||0,ok=b.status!='baru',link=/^https:\/\//.test(b.bukti)?`<a href="${esc(b.bukti)}" target=_blank rel=noopener>Bukti DP</a>`:'';
-  return `<div class=bm-it><i class=bm-av>${esc((b.nama||'?')[0].toUpperCase())}</i><div class=bm-m><b>${esc(b.nama)}</b><span class="bm-st${ok?' ok':''}">${ok?'Diterima':'Baru'}</span>
+  return `<div class=bm-it>${bmAv(b)}<div class=bm-m><b>${esc(b.nama)}</b><span class="bm-st${ok?' ok':''}">${ok?'Diterima':'Baru'}</span>
   <small>${esc(b.paket)} · ${esc(b.tgl)} ${esc(b.pukul)} · ${esc(b.lokasi)}</small><small>${esc(b.univ||'')}${b.univ?' · ':''}${esc(b.wa)} ${link?'· '+link:''}</small>
   <div class=bm-money><span>Harga <b>${rp(h)}</b></span><span>DP <b>${rp(m)}</b></span><span>Kekurangan <b class=k>${rp(Math.max(h-m,0))}</b></span></div></div>
   <div class=bm-a>${ok?`<button class=p onclick="bmKonfirmasi('${esc(b.id)}')">Konfirmasi via WA</button>`:`<button class=p onclick="bmTerima('${esc(b.id)}')">${ICON.check} Review &amp; Terima</button><button class=d onclick="bmTolak('${esc(b.id)}')">Tolak</button>`}</div></div>`};
