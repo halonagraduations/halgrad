@@ -3139,7 +3139,7 @@ window.bmSimpan=async id=>{const b=BM.find(x=>x.id==id);if(!b)return;const o={};
  K.forEach(k=>{const e=$('#f_'+k);o[k]=e?e.value:''});['masuk','harga','fee'].forEach(k=>o[k]=+o[k]||0);
  if(!o.fl)return toast('Pilih fotografer (FG) dulu');if(!o.nama)return toast('Nama wajib diisi');if(!o.tgl)return toast('Tanggal wajib diisi');
  const p=D.packages.find(p=>p.nama==o.paket);if(p)o.harga=+p.harga;
- Object.assign(o,{id:b.id,email:b.email||'',fak:b.fak||'',tiktok:b.tiktok||'',mua:b.mua||'',attire:b.attire||'',catatan:b.catatan||'',bukti:b.bukti||'',hari:hari(o.tgl),feePaid:false,addons:'[]',addon:0});
+ Object.assign(o,{id:b.id,email:b.email||'',fak:b.fak||'',tiktok:b.tiktok||'',mua:b.mua||'',attire:b.attire||'',catatan:b.catatan||'',bukti:b.bukti||'',selesai:o.selesai||b.selesai||'',hari:hari(o.tgl),feePaid:false,addons:'[]',addon:0});
  const btn=$('#bmOk');if(btn){btn.disabled=true;btn.textContent='Memproses...'}
  if(!(await status(b,'diterima'))){if(btn){btn.disabled=false;btn.innerHTML=ICON.check+' Terima & masukkan ke Client'}return}
  if(!D.clients.some(c=>c.id==o.id))D.clients.push(o);persist();cl();addRow(o);render();
