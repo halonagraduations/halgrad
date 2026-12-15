@@ -851,7 +851,7 @@ function selQuotaCard(){const tr=selTiers(),dy=selDays();
  <small style="color:var(--mu)">${T('Dihitung dari tanggal link dibuat dan bisa diubah per link saat Generate Link. Link kedaluwarsa tidak bisa dipakai client. Perpanjangan dari tab Selector berlaku untuk link yang sama (butuh Code.gs terbaru), tanpa kirim ulang.','Counted from the date the link is created, and can be changed per link when generating. Expired links cannot be used. Extending from the Selector tab applies to the same link (needs the latest Code.gs), no resend needed.')}</small></div>`}
 const fid=s=>(s.match(/folders\/([\w-]+)/)||s.match(/[?&]id=([\w-]+)/)||s.match(/^([\w-]{15,})$/)||[])[1],
 selBase=()=>{let u=String(D.settings.selUrl||'').trim();try{if(!/^https:\/\//.test(u)||new URL(u).hostname===location.hostname)u=''}catch(e){u=''}return String(u||SELURL).trim().replace(/\/+$/,'')},
-selPayload=o=>({i:o.id,n:o.n,f:o.f,m:(+o.m||(window.kuotaFoto?kuotaFoto(o.k):0)||0),u:D.settings.url,v:D.settings.vendor,t:D.settings.theme,k:o.k,d:o.d,a:D.settings.admin,pl:D.settings.pal,fm:selFmtGet(),q:selTiers().map(t=>[t.n,t.p]),x:o.x||''}),
+selPayload=o=>({i:o.id,n:o.n,f:o.f,m:(+o.m||(window.kuotaFoto?kuotaFoto(o.k):0)||0),u:D.settings.url,v:D.settings.vendor,t:D.settings.theme,k:o.k,d:o.d,a:D.settings.admin,pl:D.settings.pal,fm:selFmtGet(),q:selTiers().map(t=>[t.n,t.p]),x:o.x||'',...(o.ar?{ar:+o.ar,am:+o.am||0,ap:+o.ap||0}:{})}),
 selTgl=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?(+m[3])+' '+['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][+m[2]-1]+' '+m[1]:''},
 selLong=o=>{const q=new URLSearchParams(),pr=(k,v)=>{if(v!==undefined&&v!==null&&String(v)!=='')q.set(k,v)};
  pr('folder',o.f);pr('nama',o.n);pr('paket',o.k);pr('kuota',+o.m||(window.kuotaFoto?kuotaFoto(o.k):0)||'');pr('tgl',selTgl(o.d));pr('vendor',D.settings.vendor);pr('wa',String(D.settings.admin||'').replace(/\D/g,''));pr('exp',o.x);pr('id',o.id);pr('api',D.settings.url);
@@ -1270,8 +1270,10 @@ window.__CL?cpInit():render();
 D.picks=D.picks||{};let PKT=0;
 const pkRows=()=>[...D.sel.slice().reverse().map(o=>({id:o.id,n:o.n,k:o.k,f:o.f,m:o.m,p:D.picks[o.id]})),...Object.entries(D.picks).filter(([k,v])=>v&&v.imp).map(([k,v])=>({id:k,n:v.n,k:v.k,f:v.f,m:0,p:v}))],
 pkFiles=p=>String(p&&p.files||'').split(/\n|,\s*/).map(x=>x.trim()).filter(Boolean);
+function pkMk(a){const p=a.slice(-1)[0];return{count:p.count,at:p.at,note:p.note||'',files:p.files||'',r:+p.r||0,h:a.map(x=>({r:+x.r||0,count:x.count,at:x.at,files:x.files||''}))}}
+function pkGroups(pk){const m={};(pk&&pk.h&&pk.h.length?pk.h:[{r:+(pk&&pk.r)||0,count:pk&&pk.count,at:pk&&pk.at,files:pk&&pk.files}]).forEach(x=>{m[x.r]=x});return Object.keys(m).map(Number).sort((a,b)=>a-b).map(r=>m[r])}
 async function pkLoad(q){const u=D.settings.url;if(!u){if(!q)toast(T('Isi URL Apps Script di Setting','Set Apps Script URL in Settings'));return}if(!q)toast('⏳ '+T('Memuat...','Loading...'));let n=0;
- await Promise.all(D.sel.map(async o=>{try{const r=await fetch(u+'?action=getPicks&id='+o.id+'&t='+Date.now()),j=await r.json(),p=(j.picks||[]).slice(-1)[0];if(p){D.picks[o.id]={count:p.count,at:p.at,note:p.note||'',files:p.files||''};n++}}catch(e){}}));
+ await Promise.all(D.sel.map(async o=>{try{const r=await fetch(u+'?action=getPicks&id='+o.id+'&t='+Date.now()),j=await r.json(),p=(j.picks||[]).slice(-1)[0];if(p){D.picks[o.id]=pkMk(j.picks);n++}}catch(e){}}));
  persist();if(V=='picks'||(V=='photo'&&$('#sn')&&!$('#sn').value&&!$('#sl').value))render();if(!q)toast('✓ '+n+T(' client sudah memilih',' clients submitted'))}
 const pkCopy=id=>{navigator.clipboard.writeText(pkFiles(D.picks[id]).join('\n'));toast('✓ Copied')},
 pkDel=id=>{if(confirm(T('Hapus data pilihan ini dari tampilan?','Remove this pick from view?'))){delete D.picks[id];persist();render()}},
@@ -2704,7 +2706,9 @@ function rows(){
   const last=v?ts(v.last):0,live=last&&NOW()-last<LIVE;
   let k,l;
   const sd=(c&&c.tgl)||(o&&o.d)||'',lewat7=sd&&addD(sd,7)<t,diperpanjang=o&&o.ext&&o.x&&o.x>=t,dilihat=v&&(+v.visits||0)>0;
-  if(pk){k='done';l=T('Sudah memilih','Submitted')+((+pk.count||0)?' · '+pk.count+T(' foto',' photos'):'')}
+  const wait=o&&o.ar&&pk&&(+pk.r||0)<o.ar;
+  if(pk&&!wait){k='done';l=((+pk.r||0)?T('Tambahan #','Extra #')+pk.r+T(' masuk',' received'):T('Sudah memilih','Submitted'))+((+pk.count||0)?' · '+pk.count+T(' foto',' photos'):'')}
+  else if(wait){k=live?'live':'unopened';l=T('Tambahan #','Extra #')+o.ar+(live?T(' · sedang memilih',' · picking now'):T(' · menunggu',' · waiting'))}
   else if(o&&o.x&&t>o.x){k='exp';l=T('Kedaluwarsa','Expired')}
   else if(lewat7&&!diperpanjang&&!(dilihat&&NOW()-ts(v.last)<7*864e5)){k='exp';l=T('Kedaluwarsa · lewat ','Expired · ')+Math.round((new Date(t)-new Date(sd))/864e5)+T(' hari',' days')}
   else if(sd&&sd>t&&!dilihat){k='belum';l=T('Belum sesi · ','Session on ')+String(fTgl(sd)).replace(/^[^,]+,\s*/,'').replace(/\s\d{4}$/,'')}
@@ -2726,7 +2730,7 @@ function fact(l,v,e){return v?`<div><small>${l}</small><span>${v}</span>${e?`<em
 function card(r){
  const o=r.o,c=r.c,pk=r.pk,v=r.v,key=r.imp||(o&&o.id)||('c'+(c&&c.id)),ini=(String(r.n||'?').trim()[0]||'?').toUpperCase(),
  sub=[c&&c.univ,(c&&c.paket)||(o&&o.k)||(pk&&pk.k),(c&&c.tgl)||(o&&o.d)?T('Sesi ','Session ')+fTgl((c&&c.tgl)||o.d):''].filter(Boolean),
- m=o?o.m:(c?kuotaOf(c):0),cnt=pk?(+pk.count||0):0;
+ m=o?(o.ar&&pk&&(+pk.r||0)==o.ar?+o.am:o.m):(c?kuotaOf(c):0),cnt=pk?(+pk.count||0):0;
  let F='';
  if(v&&(+v.visits||0)>0){const l=ts(v.last),f0=ts(v.first);
   F+=fact(T('Pertama dibuka','First opened'),f0?clk(f0):'',f0?ago(f0):'')+fact(T('Terakhir dilihat','Last seen'),l?(r.k=='live'?T('Sekarang','Now'):ago(l)):'',l?clk(l):'')+fact(T('Lama melihat','Time spent'),dur(v.secs),(v.dev?T('Perangkat ','Device ')+esc(v.dev):''))+fact(T('Kunjungan','Visits'),(+v.visits||1)+'×')}
@@ -2738,7 +2742,7 @@ function card(r){
  const B=[],sp='<i class=sv-sp></i>',ib=(ic,t,on,cl)=>`<button class="ib2${cl?' '+cl:''}" title="${t}" aria-label="${t}" onclick="${on}">${ic}</button>`,pid=r.imp||(o&&o.id);
  if(o){B.push(ib(ICON.wa,T('Kirim link ke WA client','Send link via WhatsApp'),c&&String(c.wa||'').replace(/\D/g,'')?`sendSelC('${c.id}')`:`waSel('${o.id}')`,'wa'),
    ib(ICON.eye,T('Tes link selector','Test selector link'),`svTest('${o.id}')`));
-   B.push(o.x&&!pk?ib(ICON.calendar,T('Perpanjang masa berlaku +','Extend validity +')+(selDays()||7)+T(' hari',' days'),`selExt('${o.id}')`):sp)}
+   B.push(pk?ib(ICON.plus,T('Tambah edit foto (putaran baru)','Add more edits (new round)'),`svAdd('${o.id}')`,'add'):o.x?ib(ICON.calendar,T('Perpanjang masa berlaku +','Extend validity +')+(selDays()||7)+T(' hari',' days'),`selExt('${o.id}')`):sp)}
  else B.push(sp,sp,sp);
  if(pk)B.push(`<button class="p sv-main" onclick="svTog('${pid}')">${ICON.note} ${SV.open[pid]?T('Tutup','Close'):T('Lihat Pilihan','View Picks')}</button>`);
  else if(!o&&c&&!r.imp)B.push(`<button class="p sv-main" ${folderId(c)?'':'disabled title="'+T('Folder Drive belum dibuat','Drive folder not created')+'"'} onclick="svMake('${c.id}')">${ICON.link} ${T('Buat Link','Create Link')}</button>`);
@@ -2746,17 +2750,34 @@ function card(r){
  B.push(pk?ib(ICON.trash,T('Hapus daftar foto pilihan','Delete picked photo list'),`svPkClr('${pid}')`,'d'):sp);
  let det='';
  if(pk&&SV.open[r.imp||o.id]){const id=r.imp||o.id,fl=pkFiles(pk),f=(o&&o.f)||pk.f;
-  det=`<div class=sv-pk>${pk.note?`<div style="margin-bottom:8px">${ICON.note} ${esc(pk.note)}</div>`:''}${fl.map(x=>`<span class=pkc>${esc(x)}</span>`).join('')}
+  det=`<div class=sv-pk>${pk.note?`<div style="margin-bottom:8px">${ICON.note} ${esc(pk.note)}</div>`:''}${pkDet(id,pk,fl)}
   <div class=sv-ac><button onclick="pkCopy('${id}')">${ICON.copy} ${T('Salin nama file','Copy names')}</button><button onclick="pkWA('${id}')">${ICON.wa} ${T('Konfirmasi ke Client','Confirm to Client')}</button>${f?`<a href="https://drive.google.com/drive/folders/${f}" target=_blank><button>${ICON.folder} Drive</button></a>`:''}<button class="d" onclick="svPkClr('${id}')">${ICON.trash} ${T('Hapus daftar pilihan','Delete pick list')}</button></div></div>`}
  return `<div class="card sv-it${(F.match(/<div>/g)||[]).length>2?' sv-many':''}"><div class=sv-top><i class=sx-av>${esc(ini)}</i><div class=sv-who><b>${esc(r.n)}</b>${c&&!r.imp?`<span class="sv-fg${c.fl?'':' no'}" title="${T('Fotografer','Photographer')}">${ICON.camera}${c.fl?esc(c.fl):T('FG belum diisi','No FG yet')}</span>`:''}<small>${esc(sub.join(' · '))||'&nbsp;'}</small></div><span class="sv-st ${r.k}">${r.l}</span></div>${LV}${(F||B.length)?`<div class=sv-r2>${F?`<div class=sv-facts>${F}</div>`:''}${B.length?`<div class=sv-ac>${B.join('')}</div>`:''}</div>`:''}${det}</div>`}
 function list(R){const q=SV.q.trim().toLowerCase(),L=R.filter(r=>inF(r,SV.f)&&(!q||String(r.n||'').toLowerCase().includes(q)||String(r.c&&r.c.univ||'').toLowerCase().includes(q)));
  return L.length?L.map((r,i)=>(r.k=='exp'&&SV.f!='exp'&&(i==0||L[i-1].k!='exp')?`<div class=sv-sep><span>${T('Kedaluwarsa','Expired')} · ${T('sesi lewat lebih dari 7 hari','session over 7 days ago')} (${L.filter(x=>x.k=='exp').length})</span></div>`:'')+card(r)).join(''):`<div class="card sx-emp">${ICON.camera}<b>${T('Tidak ada client di filter ini','No clients in this filter')}</b><small>${T('Ganti filter atau kata pencarian.','Change the filter or search.')}</small></div>`}
 window.svDraw=function(){const R=rows(),b=document.getElementById('svBar'),l=document.getElementById('svList'),u=document.getElementById('svUpd');if(!b||!l)return;b.innerHTML=bar(R);l.innerHTML=list(R);if(u)u.textContent=SV.at?T('Diperbarui ','Updated ')+clk(SV.at):''};
 window.svF=f=>{SV.f=f;svDraw()};window.svQ=q=>{SV.q=q;svDraw()};window.svTog=id=>{SV.open[id]=!SV.open[id];svDraw()};
+window.pkDet=function(id,pk,fl){const G=pkGroups(pk);if(G.length<2&&!(+pk.r))return fl.map(x=>`<span class=pkc>${esc(x)}</span>`).join('');
+ return G.map(g=>{const f=pkFiles(g);return `<div class=sv-rd><div class=sv-rdh><b>${g.r?T('Tambahan #','Extra #')+g.r:T('Pilihan awal','First picks')}</b><small>${f.length} ${T('foto','photos')}${g.at?' · '+esc(String(g.at)):''}</small><button onclick="pkCopyR('${id}',${g.r})">${ICON.copy} ${T('Salin','Copy')}</button></div>${f.map(x=>`<span class=pkc>${esc(x)}</span>`).join('')}</div>`}).join('')};
+window.pkCopyR=function(id,r){const g=pkGroups(D.picks[id]).find(x=>x.r==r);if(!g)return;navigator.clipboard.writeText(pkFiles(g).join('\n')).then(()=>toast('✓ '+T('Nama file disalin','File names copied')),()=>prompt(T('Salin:','Copy:'),pkFiles(g).join('\n')))};
+window.svAdd=function(id){const o=sel1(id);if(!o)return;const tr=selTiers(),nx=(+o.ar||0)+1,lk=new Set();pkGroups(D.picks[id]).forEach(g=>pkFiles(g).forEach(f=>lk.add(f)));
+ const pp=tr.length?tr[0].p/tr[0].n:0,est=n=>{const t=tr.find(x=>x.n==n);return t?t.p:Math.round(n*pp/1000)*1000};window.__svEst=est;
+ $('#mb').innerHTML=`<h3 style="margin:0 0 4px">${ICON.plus} ${T('Tambah Edit','Add Edits')} #${nx}</h3><small style="color:var(--mu)">${esc(o.n)} · ${lk.size} ${T('foto yang sudah dipilih sebelumnya akan dikunci di selector, jadi klien hanya memilih foto baru.','previously picked photos will be locked, so the client only picks new ones.')}</small>
+ <div class=sv-tr>${tr.map(t=>`<button onclick="svAddGo('${id}',${t.n},${t.p})"><b>+${t.n} ${T('foto','photos')}</b><span>${rp(t.p)}</span></button>`).join('')}</div>
+ <div class=sv-trc><label>${T('Jumlah lain','Other amount')}<input id=sva_n type=number min=1 inputmode=numeric placeholder="${T('mis. 3','e.g. 3')}" oninput="$('#sva_p').value=this.value>0?__svEst(+this.value):''"></label><label>${T('Harga (Rp)','Price (Rp)')}<input id=sva_p type=number min=0 step=1000 inputmode=numeric></label><button class=p onclick="svAddGo('${id}',+$('#sva_n').value,+$('#sva_p').value)">${T('Buat','Create')}</button></div>
+ <small style="display:block;margin-top:8px;color:var(--mu)">${T('Harga default diambil dari Setting > Photo Selector: Kuota Tambahan, dan bisa diubah di sini.','Default prices come from Setting > Photo Selector extra quota and can be changed here.')}</small>
+ <div class=row style="margin-top:12px"><button onclick=cl()>${T('Batal','Cancel')}</button></div>`;$('#m').style.display='flex'};
+window.svAddGo=async function(id,n,pr){n=Math.round(+n||0);pr=Math.max(0,Math.round(+pr||0));if(n<1)return toast(T('Isi jumlah foto tambahan','Enter the number of extra photos'));const o=sel1(id);if(!o)return;
+ const c=D.clients.find(x=>x.nama==o.n),hp=c&&String(c.wa||'').replace(/\D/g,''),w=hp?window.open('','_blank'):null;
+ o.ar=(+o.ar||0)+1;o.am=n;o.ap=pr;const t=ymd(new Date()),dy=selDays()||7;if(!o.x||o.x<addD(t,dy))o.x=addD(t,dy);o.ext=1;persist();cl();svDraw();toast('⏳ '+T('Menyiapkan link tambahan...','Preparing extra link...'));
+ const ok=await linkSync(o,1);if(!ok){if(w)w.close();return toast('⚠ '+T('Gagal sinkron ke server: ','Server sync failed: ')+(window.__lkErr||''),7000)}
+ const l=await linkOf(o);svDraw();
+ if(w)w.location.href=wa(c.wa,`Halo ${o.n}, link untuk memilih *${n} foto tambahan edit*${pr?' (biaya '+rp(pr)+')':''} sudah aktif:\n${l}\n\nFoto yang sudah diedit sebelumnya ditandai dan tidak bisa dipilih lagi. Silakan pilih ${n} foto baru lalu tekan Kirim. Terima kasih - ${D.settings.vendor}`);
+ else{try{await navigator.clipboard.writeText(l)}catch(e){}toast('✓ '+T('Tambah edit aktif. Link disalin (nomor WA klien kosong)','Extra round active. Link copied (client WA empty)'),6000)}};
 window.svPkClr=async function(id){const pk=D.picks&&D.picks[id];if(!pk)return;const o=(D.sel||[]).find(x=>x.id==id),nm=(o&&o.n)||pk.n||'client',n=+pk.count||pkFiles(pk).length;
  if(!confirm(T('Hapus daftar foto pilihan '+nm+' ('+n+' foto)?\n\nDaftar akan dihapus dari system dan Sheet. Link selector tetap aktif, jadi client bisa memilih ulang.','Delete '+nm+"'s picked photo list ("+n+' photos)?\n\nIt will be removed from the system and the Sheet. The selector link stays active so the client can pick again.')))return;
  if(!pk.imp&&D.settings.url){toast('⏳ '+T('Menghapus...','Deleting...'));try{const j=await api({action:'delPick',id});if(j&&j.error)throw Error(j.error)}catch(e){return toast('⚠ '+T('Gagal menghapus di Sheet: ','Failed to delete in Sheet: ')+(e.message||e))}}
- delete D.picks[id];delete SV.open[id];persist();svDraw();toast('✓ '+T('Daftar foto pilihan dihapus','Pick list deleted'))};
+ {const o1=sel1(id);if(o1&&o1.ar){o1.ar=0;o1.am=0;o1.ap=0;linkSync(o1,1)}}delete D.picks[id];delete SV.open[id];persist();svDraw();toast('✓ '+T('Daftar foto pilihan dihapus','Pick list deleted'))};
 window.svPkDel=id=>{if(confirm(T('Hapus data pilihan ini dari tampilan?','Remove this pick from view?'))){delete D.picks[id];persist();svDraw()}};
 window.svDel=id=>{if(confirm(T('Hapus link ini?','Delete link?'))){const o0=D.sel.find(o=>o.id==id);if(o0){try{const q=JSON.parse(localStorage.getItem('sv_noauto')||'[]');q.push(o0.f+'|'+o0.n);localStorage.setItem('sv_noauto',JSON.stringify(q))}catch(e){}}D.sel=D.sel.filter(o=>o.id!=id);persist();svDraw()}};
 window.svMake=async function(cid){const c=D.clients.find(x=>x.id==cid);if(!c)return;const f=folderId(c);if(!f)return toast(T('Folder Drive belum dibuat. Cek Setting > Google Calendar & Drive','Drive folder not created yet'));
@@ -2773,7 +2794,7 @@ window.svTest=async function(id){const o=sel1(id);if(!o)return;const w=window.op
 const oldLoad=window.pkLoad;
 window.pkLoad=pkLoad=async function(q){const u=D.settings.url;if(!u){if(!q)toast(T('Isi URL Apps Script di Setting','Set Apps Script URL in Settings'));return}
  if(!q)toast('⏳ '+T('Memuat...','Loading...'));let n=0;
- await Promise.all([...(D.sel||[]).map(async o=>{try{const r=await fetch(u+'?action=getPicks&id='+o.id+'&t='+Date.now()),j=await r.json(),p=(j.picks||[]).slice(-1)[0];if(p){const old=D.picks[o.id];if(!old||old.count!=p.count||old.at!=p.at)n++;D.picks[o.id]={count:p.count,at:p.at,note:p.note||'',files:p.files||''}}}catch(e){}}),
+ await Promise.all([...(D.sel||[]).map(async o=>{try{const r=await fetch(u+'?action=getPicks&id='+o.id+'&t='+Date.now()),j=await r.json(),p=(j.picks||[]).slice(-1)[0];if(p){const old=D.picks[o.id];if(!old||old.count!=p.count||old.at!=p.at)n++;D.picks[o.id]=pkMk(j.picks)}}catch(e){}}),
   (async()=>{try{const r=await fetch(u+(u.includes('?')?'&':'?')+'action=getViews&t='+Date.now()),j=await r.json();if(j&&j.views){VW=j.views;window.SVV=VW;try{localStorage.setItem('sv_views',JSON.stringify(VW))}catch(e){}SV.okAt=NOW();SV.err=''}else{SV.err=(j&&j.error)||T('Apps Script belum mendukung getViews','Apps Script does not support getViews yet')}}catch(e){SV.err=T('tidak bisa terhubung','cannot connect')}})()]);
  if(n)persist();SV.at=NOW();if(V=='photo')svDraw();if(!q)toast('✓ '+T('Data diperbarui','Data refreshed'))};
 setInterval(()=>{if(V=='photo'&&document.visibilityState=='visible'&&D.settings.url&&!document.querySelector('#m[style*="flex"]'))pkLoad(1)},30000);
@@ -3434,5 +3455,15 @@ i.sv-sp.sv-main{width:132px}
 .sv-sep:before,.sv-sep:after{content:'';flex:1;height:1px;background:var(--bd)}
 .sv-it:has(.sv-st.exp){opacity:.72}
 .sv-it:has(.sv-st.exp):hover{opacity:1}
+
+.sv-it .sv-ac .ib2.add{color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.sv-rd{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--mu) 7%,transparent)}
+.sv-rdh{display:flex;align-items:center;gap:10px;margin-bottom:6px}.sv-rdh small{color:var(--mu);flex:1}
+.sv-rdh button{height:28px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;gap:5px}.sv-rdh svg{width:13px;height:13px}
+.sv-tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:14px 0}
+.sv-tr button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;height:auto;border-radius:14px;text-align:left}
+.sv-tr b{font-size:15px}.sv-tr span{font-size:12px;color:var(--mu)}
+.sv-tr button:hover{outline:2px solid var(--ac)}
+.sv-trc{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.sv-trc label{flex:1 1 120px}.sv-trc button{height:40px}
 </style>
 </body></html>
