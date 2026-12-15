@@ -850,7 +850,7 @@ function selQuotaCard(){const tr=selTiers(),dy=selDays();
  <small id=lkst style="display:block;margin-top:8px;color:var(--mu)"></small>
  <small style="color:var(--mu)">${T('Dihitung dari tanggal link dibuat dan bisa diubah per link saat Generate Link. Link kedaluwarsa tidak bisa dipakai client. Perpanjangan dari tab Selector berlaku untuk link yang sama (butuh Code.gs terbaru), tanpa kirim ulang.','Counted from the date the link is created, and can be changed per link when generating. Expired links cannot be used. Extending from the Selector tab applies to the same link (needs the latest Code.gs), no resend needed.')}</small></div>`}
 const fid=s=>(s.match(/folders\/([\w-]+)/)||s.match(/[?&]id=([\w-]+)/)||s.match(/^([\w-]{15,})$/)||[])[1],
-selBase=()=>String(D.settings.selUrl||SELURL).trim().replace(/\/+$/,''),
+selBase=()=>String(D.settings.selUrl||SELURL||(location.protocol.startsWith('http')?location.origin+location.pathname:'')).trim().replace(/\/+$/,''),
 selPayload=o=>({i:o.id,n:o.n,f:o.f,m:o.m,u:D.settings.url,v:D.settings.vendor,t:D.settings.theme,k:o.k,d:o.d,a:D.settings.admin,pl:D.settings.pal,fm:selFmtGet(),q:selTiers().map(t=>[t.n,t.p]),x:o.x||''}),
 selTgl=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?(+m[3])+' '+['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][+m[2]-1]+' '+m[1]:''},
 selLong=o=>{const q=new URLSearchParams(),pr=(k,v)=>{if(v!==undefined&&v!==null&&String(v)!=='')q.set(k,v)};
@@ -859,7 +859,7 @@ selLong=o=>{const q=new URLSearchParams(),pr=(k,v)=>{if(v!==undefined&&v!==null&
  const pl=D.settings.pal;if(pl){let po=null;try{po=typeof pl=='string'?JSON.parse(pl):pl}catch(e){}if(po&&Object.keys(po).length==1&&po.id)pr('pal',po.id);else pr('pl',typeof pl=='string'?pl:JSON.stringify(pl))}
  const fm=selFmtGet();if(fm)pr('fm',JSON.stringify(fm));
  const tr=selTiers();if(JSON.stringify(tr)!==JSON.stringify(SEL_DEF))pr('q',tr.map(t=>t.n+'-'+t.p).join(','));
- return selBase()+'/?'+q.toString().replace(/\+/g,'%20')},
+ const b=selBase();return b+(/\.html?$/i.test(b)?'?':'/?')+q.toString().replace(/\+/g,'%20')},
 selSig=o=>{const p=selPayload(o);delete p.x;return JSON.stringify(p)},
 selSlug=(t,fb)=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,24)||fb,
 selDSlug=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?(+m[3])+['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'][+m[2]-1]+m[1]:'sesi'},
@@ -3279,4 +3279,31 @@ render=function(){if(!D.settings.rd1){D.settings.rd1=1;D.settings.pal='{"id":"st
  _r.apply(this,arguments);try{sisi()}catch(e){console.warn(e)}};
 try{if(D.settings.rd1)sisi();render()}catch(e){}
 })();</script>
+<style id="halona-rapi">
+/* ===== Halona: rapikan layout (Des 2026). Blok ini sengaja paling akhir supaya menimpa gaya lama. ===== */
+/* Judul halaman + status sinkron dalam satu baris yang rapi */
+html body #pgh{align-items:center;justify-content:space-between;flex-wrap:wrap;row-gap:8px}
+html body #pgh>div:first-child{min-width:0}
+html body #pgh .pgr{width:auto;max-width:100%;margin-left:auto;flex-wrap:nowrap}
+html body #pgh .live{width:auto!important;max-width:360px;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:var(--card);white-space:nowrap;overflow:hidden;line-height:1.2}
+html body #pgh .live #ss{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+html body #pgh .live u{flex:none}
+/* Tombol segmen tidak patah dua baris */
+.seg2 button,.seg2 a,.seg2 span{white-space:nowrap}
+/* Tabel lebar bisa digeser, tidak merusak kartu */
+.card table{max-width:100%}
+.card:has(>table),.card .tw{overflow-x:auto}
+@media (max-width:760px){
+ html body .top{display:flex;align-items:center;gap:8px;min-width:0}
+ html body #nav{flex:1 1 auto;min-width:0}
+ html body .logo img{height:40px!important;width:auto;max-width:100%}
+ html body #hd{gap:4px!important;padding:0!important;flex:none}
+ html body #hd .ib,html body #hd .sr{width:34px!important;height:34px!important;min-width:34px}
+ html body #hd .sr:focus-within{width:140px!important}
+ html body #pgh .pgr{width:100%;margin-left:0;justify-content:flex-start}
+ html body #pgh .live{max-width:100%;font-size:11px}
+ html body #t{bottom:96px!important;left:12px!important;right:12px!important;width:auto!important}
+}
+@media (max-width:360px){html body #hd .ib[title="Language"]{display:none}}
+</style>
 </body></html>
