@@ -3474,4 +3474,187 @@ i.sv-sp.sv-main{width:132px}
 .sv-tr button:hover{outline:2px solid var(--ac)}
 .sv-trc{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.sv-trc label{flex:1 1 120px}.sv-trc button{height:40px}
 </style>
+<script id="halona-pricelist-tab">
+/* ===== Pricelist: tab editor kartu PL + add-on (dibaca web pricelist lewat action=public) ===== */
+(()=>{if(window.__CL||typeof render!='function')return;
+const CATS=[['personal','Personal'],['couple','Couple'],['group','Group']],TYPES=['Photo','Video','Bundling'],
+ FAVS=/^(samellia|strobist & reels.*|couple kenanga|group dahlia)$/i,
+ WEB='https://plhalona.vercel.app';
+ICON.pricelist='<svg viewBox="0 0 24 24" width=20 height=20 fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round><path d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6a1.5 1.5 0 0 1 1.06.44l6.9 6.9a1.5 1.5 0 0 1 0 2.12l-7.6 7.6a1.5 1.5 0 0 1-2.12 0l-6.9-6.9a1.5 1.5 0 0 1-.44-1.06z"/><circle cx="8.3" cy="8.3" r="1.4"/></svg>';
+const I=(p,w=16)=>`<svg viewBox="0 0 24 24" width=${w} height=${w} fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round>${p}</svg>`,
+ IC={star:I('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>'),
+  eye:I('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  eyeOff:I('<path d="M3 3l18 18M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.5M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/>'),
+  l:I('<path d="m14.5 6-6 6 6 6"/>'),r:I('<path d="m9.5 6 6 6-6 6"/>'),
+  copy:I('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>'),
+  trash:I('<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2l.9-12.2"/>'),
+  x:I('<path d="M7 7l10 10M17 7 7 17"/>',13),plus:I('<path d="M12 5v14M5 12h14"/>'),
+  ck:I('<path d="m5.5 12.5 4 4 9-9"/>',14),ext:I('<path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',15)};
+const catOf=p=>{const k=String(p.kategori||'').toLowerCase();if(/couple/.test(k))return'couple';if(/gro?up/.test(k))return'group';if(k)return'personal';
+ const n=String(p.nama||'');return /^couple/i.test(n)?'couple':/^gro?up/i.test(n)?'group':'personal'};
+const typeOf=p=>p.tipe||(/&/.test(p.nama||'')?'Bundling':/video|reels|cinematic/i.test(p.nama||'')?'Video':'Photo');
+const isOn=v=>!(v===false||/^(false|tidak|no|0)$/i.test(String(v==null?'':v).trim()));
+const isFav=v=>v===true||/^(true|ya|yes|1)$/i.test(String(v==null?'':v).trim());
+const feats=p=>String(p.desc||'').split(/;|\n/).map(s=>s.trim()).filter(Boolean);
+const short=n=>{n=+n||0;if(n>=1e6){const v=n/1e6;return (Number.isInteger(v)?v:v.toFixed(1).replace('.',','))+'JT'}if(n>=1e3)return Math.round(n/1e3)+'K';return String(n)};
+const byId=id=>D.packages.find(p=>String(p.id)==String(id));
+let PLT=localStorage.getItem('wm_plt')||'personal';
+/* sekali saja: lengkapi data paket lama supaya tampilan web tidak berubah */
+function plMigrate(){if(!D.packages||!D.packages.length||D.packages.some(p=>p.kategori))return;
+ D.packages.forEach((p,i)=>{p.kategori=catOf(p);p.tipe=typeOf(p);p.favorit=FAVS.test(String(p.nama||'').trim());p.tampil=true;p.urutan=i+1});
+ if(!D.settings.plAddons)D.settings.plAddons=JSON.stringify(DEF_AO);save()}
+const DEF_AO=[{name:'Lensa fish eye',price:'IDR 25K',cats:'personal, couple, group'},{name:'Transport',price:'By admin',cats:'personal, couple, group'},
+ {name:'Extra time',price:'IDR 150K / 30 menit',cats:'personal, couple, group'},{name:'Extra person',price:'IDR 75K / orang',cats:'group'}];
+const aoGet=()=>{let a;try{a=JSON.parse(D.settings.plAddons||'null')}catch(e){}return Array.isArray(a)?a:DEF_AO.map(x=>({...x}))};
+const aoSet=a=>{D.settings.plAddons=JSON.stringify(a);save()};
+const renum=()=>D.packages.forEach((p,i)=>p.urutan=i+1);
+window.plSet=(id,k,v)=>{const p=byId(id);if(!p)return;p[k]=v;save();if(k=='harga'){const e=document.querySelector(`[data-pl="${id}"] .plc-short`);if(e)e.textContent=short(v)}};
+window.plTog=(id,k)=>{const p=byId(id);if(!p)return;p[k]=k=='tampil'?!isOn(p.tampil):!isFav(p.favorit);save();render()};
+window.plCat=(id,v)=>{const p=byId(id);if(!p)return;p.kategori=v;save();toast('✓ '+T('Dipindah ke ','Moved to ')+CATS.find(c=>c[0]==v)[1]);render()};
+window.plF=(id,i,v)=>{const p=byId(id);if(!p)return;const f=feats(p);f[i]=v.replace(/;/g,',').trim();p.desc=f.filter(Boolean).join('; ');save()};
+window.plFAdd=id=>{const p=byId(id);if(!p)return;const f=feats(p);f.push(T('Poin baru','New item'));p.desc=f.join('; ');save();render();
+ setTimeout(()=>{const l=document.querySelectorAll(`[data-pl="${id}"] .plc-f input`);const e=l[l.length-1];if(e){e.focus();e.select()}},60)};
+window.plFDel=(id,i)=>{const p=byId(id);if(!p)return;const f=feats(p);f.splice(i,1);p.desc=f.join('; ');save();render()};
+window.plMove=(id,d)=>{const a=D.packages,i=a.findIndex(p=>String(p.id)==String(id));if(i<0)return;const c=catOf(a[i]);let j=i+d;
+ while(j>=0&&j<a.length&&catOf(a[j])!=c)j+=d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];renum();save();render()};
+window.plAdd=()=>{const p={id:uid(),nama:T('Paket Baru','New Package'),harga:0,desc:'60 Menit; 1 Fotografer; 20 Edited Photos; All File on Google Drive',kategori:PLT,tipe:'Photo',catatan:'',favorit:false,tampil:true};
+ let k=-1;D.packages.forEach((x,i)=>{if(catOf(x)==PLT)k=i});D.packages.splice(k+1,0,p);renum();save();render();
+ setTimeout(()=>{const e=document.querySelector(`[data-pl="${p.id}"] .plc-name`);if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.focus();e.select()}},80)};
+window.plDup=id=>{const p=byId(id);if(!p)return;const i=D.packages.indexOf(p),q={...p,id:uid(),nama:p.nama+' (copy)',favorit:false};D.packages.splice(i+1,0,q);renum();save();render()};
+window.plDel=id=>{const p=byId(id);if(!p)return;if(!confirm(T('Hapus kartu "'+p.nama+'"? Data booking lama yang memakai paket ini tidak berubah.','Delete "'+p.nama+'"?')))return;
+ D.packages=D.packages.filter(x=>x!==p);renum();save();render();toast('✓ '+T('Kartu dihapus','Card deleted'))};
+window.plTab=k=>{PLT=k;localStorage.setItem('wm_plt',k);render()};
+window.aoUp=(i,k,v)=>{const a=aoGet();if(!a[i])return;a[i][k]=v;aoSet(a)};
+window.aoCat=(i,c)=>{const a=aoGet();if(!a[i])return;let l=String(a[i].cats||'').split(',').map(s=>s.trim()).filter(Boolean);l=l.includes(c)?l.filter(x=>x!=c):l.concat(c);
+ a[i].cats=CATS.map(x=>x[0]).filter(x=>l.includes(x)).join(', ');aoSet(a);render()};
+window.aoAdd=()=>{const a=aoGet();a.push({name:T('Add-on baru','New add-on'),price:'IDR 0',cats:'personal, couple, group'});aoSet(a);render()};
+window.aoDel=i=>{const a=aoGet();if(!confirm(T('Hapus add-on "'+(a[i]||{}).name+'"?','Delete add-on?')))return;a.splice(i,1);aoSet(a);render()};
+window.aoMove=(i,d)=>{const a=aoGet(),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];aoSet(a);render()};
+function card(p){const id=esc(p.id),on=isOn(p.tampil),fav=isFav(p.favorit),f=feats(p),c=catOf(p),t=typeOf(p);
+ return `<div class="plc ${fav?'fav':''} ${on?'':'off'}" data-pl="${id}">
+  <div class=plc-top><select class=plc-sel onchange="plCat('${id}',this.value)" title="${T('Kategori','Category')}">${CATS.map(([k,l])=>`<option value=${k} ${k==c?'selected':''}>${l}</option>`).join('')}</select>
+   <select class=plc-sel onchange="plSet('${id}','tipe',this.value)" title="${T('Tipe','Type')}">${TYPES.map(x=>`<option ${x==t?'selected':''}>${x}</option>`).join('')}</select>
+   <span style="flex:1"></span>
+   <button class="plc-ic ${fav?'on-fav':''}" title="${T('Favorit','Favorite')}" onclick="plTog('${id}','favorit')">${IC.star}</button>
+   <button class="plc-ic ${on?'':'on-off'}" title="${on?T('Tampil di web (klik untuk sembunyikan)','Shown (click to hide)'):T('Disembunyikan dari web','Hidden from web')}" onclick="plTog('${id}','tampil')">${on?IC.eye:IC.eyeOff}</button></div>
+  ${fav?`<span class=plc-badge>${IC.star} ${T('Favorit','Favorite')}</span>`:''}${on?'':`<span class="plc-badge hid">${T('Disembunyikan','Hidden')}</span>`}
+  <input class=plc-note value="${esc(p.catatan||'')}" placeholder="${T('Catatan kecil (opsional), mis. pre - post graduation','Small note (optional)')}" onchange="plSet('${id}','catatan',this.value.trim())">
+  <input class=plc-name value="${esc(p.nama)}" placeholder="${T('Nama paket','Package name')}" onchange="plSet('${id}','nama',this.value.trim())">
+  <div class=plc-price><span>IDR</span><input type=number inputmode=numeric value="${+p.harga||0}" onchange="plSet('${id}','harga',+this.value||0)"><b class=plc-short>${short(p.harga)}</b></div>
+  <ul class=plc-f>${f.map((x,i)=>`<li><i>${IC.ck}</i><input value="${esc(x)}" onchange="plF('${id}',${i},this.value)"><button title="${T('Hapus poin','Remove')}" onclick="plFDel('${id}',${i})">${IC.x}</button></li>`).join('')}
+   <li class=plc-addf><button onclick="plFAdd('${id}')">${IC.plus} ${T('Tambah poin','Add item')}</button></li></ul>
+  <div class=plc-foot><button class=plc-ic title="${T('Geser ke kiri','Move left')}" onclick="plMove('${id}',-1)">${IC.l}</button><button class=plc-ic title="${T('Geser ke kanan','Move right')}" onclick="plMove('${id}',1)">${IC.r}</button>
+   <span style="flex:1"></span><button class=plc-ic title="${T('Duplikat','Duplicate')}" onclick="plDup('${id}')">${IC.copy}</button><button class="plc-ic del" title="${T('Hapus kartu','Delete card')}" onclick="plDel('${id}')">${IC.trash}</button></div>
+ </div>`}
+views.pricelist=()=>{plMigrate();const list=D.packages.filter(p=>catOf(p)==PLT),cnt=k=>D.packages.filter(p=>catOf(p)==k).length,A=aoGet();
+ return `<div class="card pl-bar"><div class=pl-tabs>${CATS.map(([k,l])=>`<button class="${PLT==k?'on':''}" onclick="plTab('${k}')">${l} <small>${cnt(k)}</small></button>`).join('')}</div>
+  <div class=pl-act><a class=pl-web href="${WEB}" target=_blank rel=noopener>${IC.ext} ${T('Lihat web','View site')}</a><button class=p onclick="plAdd()">${IC.plus} ${T('Kartu baru','New card')}</button></div></div>
+ <div class=pl-grid>${list.map(card).join('')||`<div class="card pl-emp">${T('Belum ada kartu di kategori ini.','No cards yet.')}<br><button class=p onclick="plAdd()">${IC.plus} ${T('Kartu baru','New card')}</button></div>`}</div>
+ <div class="card pl-ao"><div class=pl-aoh><div><h3>Add-on</h3><small>${T('Tampil di pop-up detail paket. Klik kategori untuk menyalakan / mematikan.','Shown in the package popup. Tap a category to toggle.')}</small></div><button class=p onclick="aoAdd()">${IC.plus} Add-on</button></div>
+  ${A.map((a,i)=>{const cs=String(a.cats||'').split(',').map(s=>s.trim());return `<div class=pl-aor><input class=ao-n value="${esc(a.name)}" placeholder="${T('Nama add-on','Add-on name')}" onchange="aoUp(${i},'name',this.value.trim())"><input class=ao-p value="${esc(a.price)}" placeholder="IDR 25K" onchange="aoUp(${i},'price',this.value.trim())">
+   <div class=ao-cs>${CATS.map(([k,l])=>`<button class="${cs.includes(k)?'on':''}" onclick="aoCat(${i},'${k}')">${l}</button>`).join('')}</div>
+   <div class=ao-tl><button class=plc-ic onclick="aoMove(${i},-1)" title="${T('Naik','Up')}" ${i?'':'disabled'}>${IC.l}</button><button class=plc-ic onclick="aoMove(${i},1)" title="${T('Turun','Down')}" ${i<A.length-1?'':'disabled'}>${IC.r}</button><button class="plc-ic del" onclick="aoDel(${i})" title="${T('Hapus','Delete')}">${IC.trash}</button></div></div>`}).join('')}
+ </div>
+ <p class=pl-hint>${T('Perubahan tersimpan otomatis ke Google Sheet, lalu web pricelist ikut berubah saat dibuka ulang.','Changes are saved to the Google Sheet automatically; the pricelist site updates on reload.')}</p>`};
+/* hapus daftar paket lama di Pengaturan */
+{const _vs=views.settings;views.settings=function(){const h=_vs.apply(this,arguments),t=document.createElement('template');t.innerHTML=h;
+ t.content.querySelectorAll('table').forEach(tb=>{if(!/up\('[^']*','nama'/.test(tb.innerHTML)||!/'desc'/.test(tb.innerHTML))return;
+  let box=tb.closest('.sub15,.card,details')||tb.parentElement;if(box){box.insertAdjacentHTML('beforebegin',`<div class="card pl-moved">${ICON.pricelist}<div><b>${T('Paket & harga pindah ke tab Pricelist','Packages moved to the Pricelist tab')}</b><small>${T('Tambah, hapus, dan edit kartu paket beserta add-on di sana.','Add, remove and edit package cards and add-ons there.')}</small></div><button class=p onclick="go('pricelist')">${T('Buka','Open')}</button></div>`);box.remove()}});
+ return t.innerHTML}}
+/* menu: tambahkan Pricelist sebelum Setting */
+function navAdd(){const ln=$('#nav .links');if(!ln||ln.querySelector('a[data-k=pricelist]'))return;const s=ln.querySelector('a[data-k=settings]');
+ const a=document.createElement('a');a.dataset.k='pricelist';a.setAttribute('onclick',"go('pricelist')");a.innerHTML=ICON.pricelist+'Pricelist';
+ const g=s&&s.previousElementSibling&&s.previousElementSibling.classList.contains('rd-gl')?s.previousElementSibling:s;if(g)ln.insertBefore(a,g);else ln.appendChild(a)}
+const _r=render;render=function(){_r.apply(this,arguments);try{navAdd();if(V=='pricelist'){const h=$('#pgh h1'),p=$('#pgh p');if(h)h.textContent='Pricelist';if(p)p.textContent=T('Kartu paket & add-on yang tampil di web pricelist.','Package cards & add-ons shown on the pricelist site.')}
+ $$('#nav a[data-k]').forEach(a=>a.classList.toggle('on',a.dataset.k==V));if(typeof pill=='function')pill();
+ const more=$('#bn a:last-child');if(more&&V=='pricelist')more.classList.add('on')}catch(e){console.warn(e)}};
+const _mm=moreMenu;moreMenu=function(){_mm.apply(this,arguments);const ml=$('#mb .ml');if(ml&&!ml.querySelector('[data-pl]'))ml.insertAdjacentHTML('afterbegin',`<a data-pl onclick="cl();go('pricelist')">${ICON.pricelist}Pricelist</a>`)};
+document.head.insertAdjacentHTML('beforeend',`<style id=pl-css>
+.pl-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pl-tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--pn);overflow-x:auto;max-width:100%}
+.pl-tabs button{border:0;background:none;padding:8px 16px;border-radius:999px;font:600 13.5px/1 inherit;color:var(--mu);cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center;transition:background .2s,color .2s}
+.pl-tabs button small{font-size:11px;opacity:.75;background:color-mix(in srgb,currentColor 14%,transparent);padding:2px 7px;border-radius:99px}
+.pl-tabs button.on{background:var(--ac);color:#fff;box-shadow:0 6px 16px -8px var(--ac)}
+.pl-act{display:flex;gap:8px;align-items:center}.pl-act button,.pl-act a{display:inline-flex;align-items:center;gap:6px}
+.pl-web{padding:9px 14px;border-radius:999px;border:1px solid var(--bd);color:var(--tx);text-decoration:none;font-weight:600;font-size:13px}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin:16px 0;align-items:start}
+.plc{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:24px;padding:16px 18px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 10px 30px -22px #0005;transition:box-shadow .2s,opacity .2s}
+.plc:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 45%,transparent),0 16px 36px -22px #0006}
+.plc.fav{background:color-mix(in srgb,#e8d5b0 30%,var(--card))}
+.plc.off{opacity:.6}
+.plc-top{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.plc-sel{border:1px solid var(--bd);background:var(--pn);color:var(--tx);border-radius:999px;padding:5px 10px;font:600 12px/1.2 inherit;width:auto;min-width:0}
+.plc-ic{width:32px;height:32px;padding:0;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--mu);display:inline-grid;place-items:center;cursor:pointer;flex:none;transition:transform .2s,background .2s,color .2s}
+.plc-ic:active{transform:scale(.9)}.plc-ic:hover{color:var(--tx)}.plc-ic:disabled{opacity:.35;cursor:default}
+.plc-ic.on-fav{background:#f3e3c2;border-color:#e0c48f;color:#8a5a12}.plc-ic.on-fav svg{fill:currentColor}
+.plc-ic.on-off{background:color-mix(in srgb,var(--mu) 18%,var(--card))}
+.plc-ic.del:hover{color:#d92d36;border-color:color-mix(in srgb,#d92d36 40%,var(--bd))}
+.plc-badge{align-self:flex-start;display:inline-flex;gap:4px;align-items:center;font:700 11px/1 inherit;padding:5px 9px;border-radius:99px;background:#f3e3c2;color:#7a4f10}
+.plc-badge svg{width:12px;height:12px;fill:currentColor}.plc-badge.hid{background:var(--pn);color:var(--mu)}
+.plc input{font-family:inherit}
+.plc-note,.plc-name,.plc-price input,.plc-f input,.pl-aor input{border:1px solid transparent;background:transparent;color:var(--tx);border-radius:10px;padding:4px 6px;margin:0 -6px;width:calc(100% + 12px);transition:border-color .2s,background .2s}
+.plc-note:hover,.plc-name:hover,.plc-price input:hover,.plc-f input:hover,.pl-aor input:hover{border-color:var(--bd)}
+.plc-note:focus,.plc-name:focus,.plc-price input:focus,.plc-f input:focus,.pl-aor input:focus{outline:0;border-color:var(--ac);background:var(--card)}
+.plc-note{font-size:12.5px;color:var(--mu)}
+.plc-name{font-size:21px;font-weight:600;letter-spacing:-.01em}
+.plc-price{display:flex;align-items:baseline;gap:6px;margin:0;padding-bottom:10px;border-bottom:1px solid var(--bd)}
+.plc-price span{font-size:12px;color:var(--mu);font-weight:600}
+.plc-price input{font-size:26px;font-weight:700;width:auto;flex:1;min-width:0;margin:0}
+.plc-short{font-size:12px;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent);padding:3px 8px;border-radius:99px;flex:none}
+.plc-f{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:1px}
+.plc-f li{display:flex;align-items:center;gap:6px}
+.plc-f li>i{flex:none;width:18px;height:18px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center}
+.plc-f li>i svg{width:11px;height:11px;stroke-width:3}
+.plc-f input{font-size:13.5px;margin:0;width:auto;flex:1;min-width:0}
+.plc-f li>button{flex:none;width:24px;height:24px;border:0;border-radius:50%;background:none;color:var(--mu);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .2s}
+.plc-f li:hover>button,.plc-f li:focus-within>button{opacity:1}
+@media (hover:none){.plc-f li>button{opacity:.6}}
+.plc-addf button{border:1px dashed var(--bd);background:none;color:var(--ac);border-radius:999px;padding:5px 12px;margin-top:6px;font:600 12px/1 inherit;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+.plc-foot{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid var(--bd)}
+.pl-emp{text-align:center;color:var(--mu);padding:30px}.pl-emp button{margin-top:12px}
+.pl-ao h3{margin:0}.pl-aoh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}.pl-aoh small{color:var(--mu)}
+.pl-aor{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:8px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--bd)}
+.pl-aor input{margin:0;width:100%;font-size:14px}.pl-aor .ao-n{font-weight:600}
+.ao-cs{display:flex;gap:4px;flex-wrap:wrap}
+.ao-cs button{border:1px solid var(--bd);background:none;color:var(--mu);border-radius:999px;padding:5px 11px;font:600 12px/1 inherit;cursor:pointer}
+.ao-cs button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.ao-tl{display:flex;gap:4px}.ao-tl .plc-ic{width:28px;height:28px}
+.pl-hint{color:var(--mu);font-size:12.5px;text-align:center;margin:4px 0 20px}
+.pl-moved{display:flex;align-items:center;gap:12px}.pl-moved>svg{flex:none;color:var(--ac)}.pl-moved div{flex:1}.pl-moved small{display:block;color:var(--mu)}
+@media (max-width:760px){.pl-bar{flex-direction:column;align-items:stretch}.pl-act{justify-content:space-between}.pl-grid{grid-template-columns:1fr}
+ .pl-aor{grid-template-columns:minmax(0,1fr) auto}.pl-aor .ao-cs{grid-column:1/2}.pl-aor .ao-tl{grid-column:2;grid-row:2}}
+
+/* paksa menimpa gaya input/tombol bawaan */
+#v .plc input,#v .pl-aor input{box-shadow:none!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;padding:4px 6px!important;font-family:inherit!important}
+#v .plc input:hover,#v .pl-aor input:hover{border-color:var(--bd)!important}
+#v .plc input:focus,#v .pl-aor input:focus{border-color:var(--ac)!important;background:var(--card)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 15%,transparent)!important}
+#v .plc .plc-note{font-size:12.5px!important;color:var(--mu)!important}
+#v .plc .plc-name{font-size:21px!important;font-weight:600!important;color:var(--tx)!important}
+#v .plc .plc-price input{font-size:26px!important;font-weight:700!important;width:auto!important;flex:1 1 0!important;min-width:0!important;margin:0!important;color:var(--tx)!important}
+#v .plc .plc-price{flex-direction:row!important}
+#v .plc .plc-f input{font-size:13.5px!important;width:auto!important;flex:1 1 0!important;min-width:0!important;margin:0!important;padding:3px 6px!important;color:var(--tx)!important}
+#v .plc select.plc-sel{width:auto!important;min-width:0!important;max-width:110px;padding:6px 26px 6px 12px!important;border-radius:999px!important;font-size:12px!important;font-weight:600!important;background:var(--pn) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center!important;-webkit-appearance:none!important;appearance:none!important;border:1px solid var(--bd)!important;box-shadow:none!important;height:auto!important}
+#v .plc button.plc-ic,#v .pl-ao button.plc-ic{padding:0!important;border-radius:50%!important;width:32px!important;height:32px!important;min-width:0!important}
+#v .pl-ao .ao-tl button.plc-ic{width:28px!important;height:28px!important}
+#v .plc-f li>button{padding:0!important;border:0!important;background:none!important;width:24px!important;height:24px!important}
+#v .plc-addf button{padding:5px 12px!important;border:1px dashed var(--bd)!important;background:none!important;border-radius:999px!important}
+#v .pl-tabs button{border:0!important;background:none!important;padding:8px 16px!important;border-radius:999px!important;box-shadow:none!important}
+#v .pl-tabs button.on{background:var(--ac)!important;color:#fff!important;box-shadow:0 6px 16px -8px var(--ac)!important}
+#v .ao-cs button{padding:5px 11px!important;border-radius:999px!important;background:none!important;border:1px solid var(--bd)!important;color:var(--mu)!important;font-size:12px!important}
+#v .ao-cs button.on{background:var(--ac)!important;border-color:var(--ac)!important;color:#fff!important}
+#v .pl-aor input{font-size:14px!important;color:var(--tx)!important;width:100%!important;margin:0!important}
+#v .pl-aor .ao-n{font-weight:600!important}
+
+#v .pl-grid{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
+#v .pl-grid>*{min-width:0}
+#v .plc select.plc-sel{max-width:none}
+#v .plc-top{flex-wrap:nowrap;min-width:0}
+#v .plc-top select{flex:0 1 auto;min-width:0!important}
+#v .pl-aoh .p,#v .pl-act .p{white-space:nowrap;flex:none}
+@media (max-width:760px){#v .pl-grid{grid-template-columns:minmax(0,1fr)}#v .pl-aor{grid-template-columns:minmax(0,1fr) auto}}
+</style>`);
+try{render()}catch(e){}
+})();
+
+</script>
 </body></html>
