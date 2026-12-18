@@ -733,7 +733,7 @@ async function inv(o){const W=600,H=300+o.info.length*24+o.lines.length*30,c=doc
 $('#m').onclick=e=>{if(e.target.id=='m')cl()};let px=0,py=0,bx=0,bz=0;addEventListener('mousemove',e=>{px=e.clientX;py=e.clientY;const c=e.target.closest&&e.target.closest('.card');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;const r=b.getBoundingClientRect(),o=document.createElement('span');o.className='rp';o.style.cssText=`left:${e.clientX-r.left}px;top:${e.clientY-r.top}px`;b.appendChild(o);setTimeout(()=>o.remove(),700)});
 (function lq(){const m=$('main'),b=m&&m.querySelector('.mb');if(b){const r=m.getBoundingClientRect();bx+=(px-r.left-75-bx)*.05;bz+=(py-r.top-75-bz)*.05;b.style.transform=`translate(${bx}px,${bz}px)`}requestAnimationFrame(lq)})();
-render();document.fonts&&document.fonts.ready.then(pill);if(D.settings.url&&!window.__CL)D._dirty?push():pull();
+render();document.fonts&&document.fonts.ready.then(pill);if(D.settings.url&&!window.__CL)(D._dirty&&localStorage.getItem('wm_synced'))?push():pull(); /* browser baru: selalu muat dari server dulu */
 </script><script>
 /* ===== v2 ===== */
 const FC=['#2f6f3e','#0f766e','#b45309','#be185d','#1d4ed8','#6d28d9','#a16207','#0e7490'],fcol=n=>{const i=D.freelancers.findIndex(f=>f.nama==n);if(i<0)return '#475569';const f=D.freelancers[i];let m={};try{m=JSON.parse(D.settings.flCol||'{}')||{}}catch(e){}return m[f.id]||(String(f.nama).trim().toLowerCase()=='dava'?FC[i%FC.length]:'var(--ac)')},flChip=n=>n?`<span class=flc style="--fc:${fcol(n)}">${esc(n)}</span>`:'',
@@ -3517,6 +3517,8 @@ window.plEdit=()=>{if(PLE){PLE=0;render();toast('✓ '+T('Pricelist dikunci','Pr
  if(typeof pinAsk=='function')pinAsk(T('PIN untuk edit pricelist','PIN to edit pricelist'),ok,true);else ok()};
 ICON.pledit='<svg viewBox="0 0 24 24" width=16 height=16 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 ICON.pllock='<svg viewBox="0 0 24 24" width=16 height=16 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+/* setiap edit pricelist menaikkan plRev: server hanya menerima pricelist yang lebih baru */
+function plSave(){D.settings.plRev=Date.now();save()}
 /* sekali saja: lengkapi data paket lama supaya tampilan web tidak berubah */
 function plMigrate(){if(!D.packages||!D.packages.length||D.packages.some(p=>p.kategori))return;
  D.packages.forEach((p,i)=>{p.kategori=catOf(p);p.tipe=typeOf(p);p.favorit=FAVS.test(String(p.nama||'').trim());p.tampil=true;p.urutan=i+1});
@@ -3524,23 +3526,23 @@ function plMigrate(){if(!D.packages||!D.packages.length||D.packages.some(p=>p.ka
 const DEF_AO=[{name:'Lensa fish eye',price:'IDR 25K',cats:'personal, couple, group'},{name:'Transport',price:'By admin',cats:'personal, couple, group'},
  {name:'Extra time',price:'IDR 150K / 30 menit',cats:'personal, couple, group'},{name:'Extra person',price:'IDR 75K / orang',cats:'group'}];
 const aoGet=()=>{let a;try{a=JSON.parse(D.settings.plAddons||'null')}catch(e){}return Array.isArray(a)?a:DEF_AO.map(x=>({...x}))};
-const aoSet=a=>{D.settings.plAddons=JSON.stringify(a);save()};
+const aoSet=a=>{D.settings.plAddons=JSON.stringify(a);plSave()};
 const renum=()=>D.packages.forEach((p,i)=>p.urutan=i+1);
-window.plSet=(id,k,v)=>{const p=byId(id);if(!p)return;p[k]=v;save();if(k=='harga'){const e=document.querySelector(`[data-pl="${id}"] .plc-short`);if(e)e.textContent=short(v)}};
-window.plTog=(id,k)=>{const p=byId(id);if(!p)return;p[k]=k=='tampil'?!isOn(p.tampil):!isFav(p.favorit);save();render()};
-window.plCat=(id,v)=>{const p=byId(id);if(!p)return;p.kategori=v;save();toast('✓ '+T('Dipindah ke ','Moved to ')+CATS.find(c=>c[0]==v)[1]);render()};
-window.plF=(id,i,v)=>{const p=byId(id);if(!p)return;const f=feats(p);f[i]=v.replace(/;/g,',').trim();p.desc=f.filter(Boolean).join('; ');save()};
-window.plFAdd=id=>{const p=byId(id);if(!p)return;const f=feats(p);f.push(T('Poin baru','New item'));p.desc=f.join('; ');save();render();
+window.plSet=(id,k,v)=>{const p=byId(id);if(!p)return;p[k]=v;plSave();if(k=='harga'){const e=document.querySelector(`[data-pl="${id}"] .plc-short`);if(e)e.textContent=short(v)}};
+window.plTog=(id,k)=>{const p=byId(id);if(!p)return;p[k]=k=='tampil'?!isOn(p.tampil):!isFav(p.favorit);plSave();render()};
+window.plCat=(id,v)=>{const p=byId(id);if(!p)return;p.kategori=v;plSave();toast('✓ '+T('Dipindah ke ','Moved to ')+CATS.find(c=>c[0]==v)[1]);render()};
+window.plF=(id,i,v)=>{const p=byId(id);if(!p)return;const f=feats(p);f[i]=v.replace(/;/g,',').trim();p.desc=f.filter(Boolean).join('; ');plSave()};
+window.plFAdd=id=>{const p=byId(id);if(!p)return;const f=feats(p);f.push(T('Poin baru','New item'));p.desc=f.join('; ');plSave();render();
  setTimeout(()=>{const l=document.querySelectorAll(`[data-pl="${id}"] .plc-f input`);const e=l[l.length-1];if(e){e.focus();e.select()}},60)};
-window.plFDel=(id,i)=>{const p=byId(id);if(!p)return;const f=feats(p);f.splice(i,1);p.desc=f.join('; ');save();render()};
+window.plFDel=(id,i)=>{const p=byId(id);if(!p)return;const f=feats(p);f.splice(i,1);p.desc=f.join('; ');plSave();render()};
 window.plMove=(id,d)=>{const a=D.packages,i=a.findIndex(p=>String(p.id)==String(id));if(i<0)return;const c=catOf(a[i]);let j=i+d;
- while(j>=0&&j<a.length&&catOf(a[j])!=c)j+=d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];renum();save();render()};
+ while(j>=0&&j<a.length&&catOf(a[j])!=c)j+=d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];renum();plSave();render()};
 window.plAdd=()=>{const p={id:uid(),nama:T('Paket Baru','New Package'),harga:0,desc:'60 Menit; 1 Fotografer; 20 Edited Photos; All File on Google Drive',kategori:PLT,tipe:'Photo',catatan:'',favorit:false,tampil:true};
- let k=-1;D.packages.forEach((x,i)=>{if(catOf(x)==PLT)k=i});D.packages.splice(k+1,0,p);renum();save();render();
+ let k=-1;D.packages.forEach((x,i)=>{if(catOf(x)==PLT)k=i});D.packages.splice(k+1,0,p);renum();plSave();render();
  setTimeout(()=>{const e=document.querySelector(`[data-pl="${p.id}"] .plc-name`);if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.focus();e.select()}},80)};
-window.plDup=id=>{const p=byId(id);if(!p)return;const i=D.packages.indexOf(p),q={...p,id:uid(),nama:p.nama+' (copy)',favorit:false};D.packages.splice(i+1,0,q);renum();save();render()};
+window.plDup=id=>{const p=byId(id);if(!p)return;const i=D.packages.indexOf(p),q={...p,id:uid(),nama:p.nama+' (copy)',favorit:false};D.packages.splice(i+1,0,q);renum();plSave();render()};
 window.plDel=id=>{const p=byId(id);if(!p)return;if(!confirm(T('Hapus kartu "'+p.nama+'"? Data booking lama yang memakai paket ini tidak berubah.','Delete "'+p.nama+'"?')))return;
- D.packages=D.packages.filter(x=>x!==p);renum();save();render();toast('✓ '+T('Kartu dihapus','Card deleted'))};
+ D.packages=D.packages.filter(x=>x!==p);renum();plSave();render();toast('✓ '+T('Kartu dihapus','Card deleted'))};
 window.plTab=k=>{PLT=k;localStorage.setItem('wm_plt',k);render()};
 window.aoUp=(i,k,v)=>{const a=aoGet();if(!a[i])return;a[i][k]=v;aoSet(a)};
 window.aoCat=(i,c)=>{const a=aoGet();if(!a[i])return;let l=String(a[i].cats||'').split(',').map(s=>s.trim()).filter(Boolean);l=l.includes(c)?l.filter(x=>x!=c):l.concat(c);
@@ -3777,7 +3779,7 @@ const flAl=()=>{let a={},b={};try{a=JSON.parse(D.settings.flAlias||'{}')||{}}cat
 const flAlSet=al=>{D.settings.flAlias=JSON.stringify(al);try{localStorage.setItem('wm_flal',D.settings.flAlias)}catch(e){}};
 const flRes=(n,al)=>{let g=0;while(n&&al[n]&&al[n]!==n&&g++<12)n=al[n];return n};
 /* nama lama yang masih dipakai di sheet otomatis diarahkan ke nama baru, jadi tidak muncul lagi */
-const flOrd=()=>{const al=flAl();let o=[];try{o=JSON.parse(localStorage.getItem('wm_flord')||D.settings.flOrder||'[]')||[]}catch(e){}return o.map(n=>flRes(n,al))};
+const flOrd=()=>{const al=flAl();let o=[];try{o=JSON.parse(D.settings.flOrder||localStorage.getItem('wm_flord')||'[]')||[]}catch(e){}return o.map(n=>flRes(n,al))};
 const flOrdSave=()=>{const o=JSON.stringify(D.freelancers.map(f=>f.nama));D.settings.flOrder=o;try{localStorage.setItem('wm_flord',o)}catch(e){}};
 function flFix(){const al=flAl();let ch=0;if(Object.keys(al).length&&D.settings.flAlias!==JSON.stringify(al)){D.settings.flAlias=JSON.stringify(al);ch=1}
  (D.clients||[]).forEach(c=>{const n=flRes(c.fl,al);if(c.fl&&n!==c.fl){c.fl=n;ch=1}});
@@ -3791,7 +3793,7 @@ function flFix(){const al=flAl();let ch=0;if(Object.keys(al).length&&D.settings.
   if(D.freelancers.some(x=>x.id!=id&&String(x.nama).toLowerCase()==v.toLowerCase())){toast(T('Nama itu sudah dipakai freelance lain','That name is already used'));render();return}
   const al=flAl();Object.keys(al).forEach(o=>{if(al[o]==f.nama)al[o]=v});al[f.nama]=v;delete al[v];flAlSet(al)}
  const r=_u.call(this,id,k,v);if(k=='nama')flOrdSave();return r}}
-{const _p=pull;pull=async function(){if(D._dirty)return push();const r=await _p.apply(this,arguments);try{if(flFix()){save();if(!window.__CL)render()}}catch(e){}return r}}
+{const _p=pull;window.__pull0=_p;pull=async function(){if(D._dirty&&window.__synced)return push();const r=await _p.apply(this,arguments);if(/^✓/.test(st))window.__synced=1;try{if(flFix()){save();if(!window.__CL)render()}}catch(e){}return r}}
 window.flMove=(id,d)=>{const a=D.freelancers,i=a.findIndex(f=>f.id==id),j=i+d;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];flOrdSave();save();render()};
 addF=function(){const n=($('#fn').value||'').trim();if(!n)return;
  if(D.freelancers.some(x=>String(x.nama).toLowerCase()==n.toLowerCase())){toast(T('Nama itu sudah ada','Name already exists'));return}
@@ -3994,6 +3996,38 @@ const css=`
 `;
 const st=document.createElement('style');st.id='halona-rapi-3';st.textContent=css;document.head.appendChild(st);
 })();
+
+/* ===== SINKRON AMAN (akar masalah data "kereset sendiri") =====
+   Dulu: setiap browser mengirim SEMUA data (setelan, PIN, freelance, pricelist) dan yang terakhir menyimpan menang.
+   Browser/HP/tab yang datanya lama, atau browser baru yang belum memuat data server, menimpa data terbaru.
+   Sekarang:
+   1) tidak ada kirim ke server sebelum halaman ini berhasil memuat data server minimal sekali;
+   2) setiap simpanan membawa versi data (settings.rev). Server hanya menerima kalau versinya sama dengan versi terbaru;
+      kalau lama, server menolak dan mengirim data terbaru (res.stale) yang langsung dipakai di sini;
+   3) pengiriman diantrikan (tidak ada dua kiriman bersamaan yang saling menolak);
+   4) paket bawaan (seedHalona) tidak pernah menimpa paket yang sudah ada. */
+{const _s=window.seedHalona;window.seedHalona=function(){if(D.settings.seed=='halona-1')return 0;if(D.packages&&D.packages.length){D.settings.seed='halona-1';return 0}return _s?_s():0}}
+/* timer kirim yang dipasang sebelum skrip ini dimuat memakai push lama: batalkan, data dimuat dari server dulu */
+if(!localStorage.getItem('wm_synced')||!D._dirty)clearTimeout(tm);
+const syncOk=()=>{window.__synced=1;try{localStorage.setItem('wm_synced','1')}catch(e){}};
+{const w=setInterval(()=>{if(window.__synced)return clearInterval(w);if(/^✓/.test(st)){syncOk();clearInterval(w)}},250)}
+function adoptServer(x){const{url,lang,theme}=D.settings;
+ D.settings=Object.assign({},x.settings||{},{url,lang,theme});
+ if(Array.isArray(x.freelancers)&&x.freelancers.length)D.freelancers=x.freelancers;
+ if(Array.isArray(x.packages)&&x.packages.length)D.packages=x.packages.map(p=>({...p,harga:+p.harga||0}));
+ try{if(D.settings.flAlias!=null)localStorage.setItem('wm_flal',D.settings.flAlias);if(D.settings.flOrder!=null)localStorage.setItem('wm_flord',D.settings.flOrder);if(/^\d{4}$/.test(D.settings.pin||''))localStorage.setItem('wm_pinv',D.settings.pin)}catch(e){}
+ D._dirty=0;persist()}
+{const _a=api;api=async function(b){const j=await _a.apply(this,arguments);try{if(b&&b.action=='save'&&j){
+  if(j.rev){D.settings.rev=j.rev;persist()}
+  if(j.stale){adoptServer(j.stale);D.settings.rev=+j.stale.rev||0;persist();window.__staleHit=1;
+   toast(T('Data di perangkat ini sudah lama. Data terbaru dari server dipakai, ulangi perubahan terakhir kalau perlu.','This device had old data. Latest server data loaded; redo your last change if needed.'),7000)}}}catch(e){}return j}}
+{const _ps=push;let busy=0,again=0;
+ push=async function(){
+  if(!window.__synced){clearTimeout(tm);try{await window.__pull0()}catch(e){}if(/^✓/.test(st))syncOk();return}
+  if(busy){again=1;clearTimeout(tm);return}
+  busy=1;window.__staleHit=0;let r;try{r=await _ps.apply(this,arguments)}finally{busy=0}
+  if(window.__staleHit){window.__staleHit=0;again=0;try{await window.__pull0()}catch(e){}if(!window.__CL)render();return r}
+  if(again){again=0;return push()}return r}}
 
 </script>
 </body></html>
