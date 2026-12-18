@@ -3498,7 +3498,12 @@ const isFav=v=>v===true||/^(true|ya|yes|1)$/i.test(String(v==null?'':v).trim());
 const feats=p=>String(p.desc||'').split(/;|\n/).map(s=>s.trim()).filter(Boolean);
 const short=n=>{n=+n||0;if(n>=1e6){const v=n/1e6;return (Number.isInteger(v)?v:v.toFixed(1).replace('.',','))+'JT'}if(n>=1e3)return Math.round(n/1e3)+'K';return String(n)};
 const byId=id=>D.packages.find(p=>String(p.id)==String(id));
-let PLT=localStorage.getItem('wm_plt')||'personal';
+let PLT=localStorage.getItem('wm_plt')||'personal',PLE=0;   // PLE = mode edit (dibuka dengan PIN)
+window.plEdit=()=>{if(PLE){PLE=0;render();toast('✓ '+T('Pricelist dikunci','Pricelist locked'));return}
+ const ok=()=>{PLE=1;render();toast(T('Mode edit aktif. Tekan Selesai kalau sudah.','Edit mode on. Press Done when finished.'))};
+ if(typeof pinAsk=='function')pinAsk(T('PIN untuk edit pricelist','PIN to edit pricelist'),ok,true);else ok()};
+ICON.pledit='<svg viewBox="0 0 24 24" width=16 height=16 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
+ICON.pllock='<svg viewBox="0 0 24 24" width=16 height=16 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 /* sekali saja: lengkapi data paket lama supaya tampilan web tidak berubah */
 function plMigrate(){if(!D.packages||!D.packages.length||D.packages.some(p=>p.kategori))return;
  D.packages.forEach((p,i)=>{p.kategori=catOf(p);p.tipe=typeOf(p);p.favorit=FAVS.test(String(p.nama||'').trim());p.tampil=true;p.urutan=i+1});
@@ -3530,7 +3535,12 @@ window.aoCat=(i,c)=>{const a=aoGet();if(!a[i])return;let l=String(a[i].cats||'')
 window.aoAdd=()=>{const a=aoGet();a.push({name:T('Add-on baru','New add-on'),price:'IDR 0',cats:'personal, couple, group'});aoSet(a);render()};
 window.aoDel=i=>{const a=aoGet();if(!confirm(T('Hapus add-on "'+(a[i]||{}).name+'"?','Delete add-on?')))return;a.splice(i,1);aoSet(a);render()};
 window.aoMove=(i,d)=>{const a=aoGet(),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];aoSet(a);render()};
-function card(p){const id=esc(p.id),on=isOn(p.tampil),fav=isFav(p.favorit),f=feats(p),c=catOf(p),t=typeOf(p);
+function cardView(p){const on=isOn(p.tampil),fav=isFav(p.favorit),f=feats(p);
+ return `<div class="plc view ${fav?'fav':''} ${on?'':'off'}"><div class=plc-top><span class=plc-chip>${CATS.find(c=>c[0]==catOf(p))[1]}</span><span class=plc-chip>${esc(typeOf(p))}</span><span style="flex:1"></span>${fav?`<span class=plc-badge>${IC.star} ${T('Favorit','Favorite')}</span>`:''}${on?'':`<span class="plc-badge hid">${IC.eyeOff} ${T('Disembunyikan','Hidden')}</span>`}</div>
+  ${p.catatan?`<div class=plc-vnote>${esc(p.catatan)}</div>`:''}<div class=plc-vname>${esc(p.nama)}</div>
+  <div class=plc-vprice><span>IDR</span><b>${short(p.harga)}</b><small>${rp?rp(+p.harga||0):''}</small></div>
+  <ul class="plc-f view">${f.map(x=>`<li><i>${IC.ck}</i><span>${esc(x)}</span></li>`).join('')}</ul></div>`}
+function card(p){if(!PLE)return cardView(p);const id=esc(p.id),on=isOn(p.tampil),fav=isFav(p.favorit),f=feats(p),c=catOf(p),t=typeOf(p);
  return `<div class="plc ${fav?'fav':''} ${on?'':'off'}" data-pl="${id}">
   <div class=plc-top><select class=plc-sel onchange="plCat('${id}',this.value)" title="${T('Kategori','Category')}">${CATS.map(([k,l])=>`<option value=${k} ${k==c?'selected':''}>${l}</option>`).join('')}</select>
    <select class=plc-sel onchange="plSet('${id}','tipe',this.value)" title="${T('Tipe','Type')}">${TYPES.map(x=>`<option ${x==t?'selected':''}>${x}</option>`).join('')}</select>
@@ -3542,16 +3552,17 @@ function card(p){const id=esc(p.id),on=isOn(p.tampil),fav=isFav(p.favorit),f=fea
   <input class=plc-name value="${esc(p.nama)}" placeholder="${T('Nama paket','Package name')}" onchange="plSet('${id}','nama',this.value.trim())">
   <div class=plc-price><span>IDR</span><input type=number inputmode=numeric value="${+p.harga||0}" onchange="plSet('${id}','harga',+this.value||0)"><b class=plc-short>${short(p.harga)}</b></div>
   <ul class=plc-f>${f.map((x,i)=>`<li><i>${IC.ck}</i><input value="${esc(x)}" onchange="plF('${id}',${i},this.value)"><button title="${T('Hapus poin','Remove')}" onclick="plFDel('${id}',${i})">${IC.x}</button></li>`).join('')}
-   <li class=plc-addf><button onclick="plFAdd('${id}')">${IC.plus} ${T('Tambah poin','Add item')}</button></li></ul>
+   </ul><button class=plc-addf onclick="plFAdd('${id}')" title="${T('Tambah poin','Add item')}"><i>${IC.plus}</i><span>${T('Tambah poin','Add item')}</span></button>
   <div class=plc-foot><button class=plc-ic title="${T('Geser ke kiri','Move left')}" onclick="plMove('${id}',-1)">${IC.l}</button><button class=plc-ic title="${T('Geser ke kanan','Move right')}" onclick="plMove('${id}',1)">${IC.r}</button>
    <span style="flex:1"></span><button class=plc-ic title="${T('Duplikat','Duplicate')}" onclick="plDup('${id}')">${IC.copy}</button><button class="plc-ic del" title="${T('Hapus kartu','Delete card')}" onclick="plDel('${id}')">${IC.trash}</button></div>
  </div>`}
 views.pricelist=()=>{plMigrate();const list=D.packages.filter(p=>catOf(p)==PLT),cnt=k=>D.packages.filter(p=>catOf(p)==k).length,A=aoGet();
  return `<div class="card pl-bar"><div class=pl-tabs>${CATS.map(([k,l])=>`<button class="${PLT==k?'on':''}" onclick="plTab('${k}')">${l} <small>${cnt(k)}</small></button>`).join('')}</div>
-  <div class=pl-act><a class=pl-web href="${WEB}" target=_blank rel=noopener>${IC.ext} ${T('Lihat web','View site')}</a><button class=p onclick="plAdd()">${IC.plus} ${T('Kartu baru','New card')}</button></div></div>
- <div class=pl-grid>${list.map(card).join('')||`<div class="card pl-emp">${T('Belum ada kartu di kategori ini.','No cards yet.')}<br><button class=p onclick="plAdd()">${IC.plus} ${T('Kartu baru','New card')}</button></div>`}</div>
- <div class="card pl-ao"><div class=pl-aoh><div><h3>Add-on</h3><small>${T('Tampil di pop-up detail paket. Klik kategori untuk menyalakan / mematikan.','Shown in the package popup. Tap a category to toggle.')}</small></div><button class=p onclick="aoAdd()">${IC.plus} Add-on</button></div>
-  ${A.map((a,i)=>{const cs=String(a.cats||'').split(',').map(s=>s.trim());return `<div class=pl-aor><input class=ao-n value="${esc(a.name)}" placeholder="${T('Nama add-on','Add-on name')}" onchange="aoUp(${i},'name',this.value.trim())"><input class=ao-p value="${esc(a.price)}" placeholder="IDR 25K" onchange="aoUp(${i},'price',this.value.trim())">
+  <div class=pl-act><a class=pl-web href="${WEB}" target=_blank rel=noopener>${IC.ext} ${T('Lihat web','View site')}</a>${PLE?`<button class=p onclick="plAdd()">${IC.plus} ${T('Kartu baru','New card')}</button><button class="pl-done" onclick="plEdit()">${ICON.pllock} ${T('Selesai','Done')}</button>`:`<button class=p onclick="plEdit()">${ICON.pledit} Edit</button>`}</div></div>
+ ${PLE?`<div class=pl-editing>${ICON.pledit} ${T('Mode edit aktif. Perubahan langsung tersimpan.','Edit mode on. Changes save automatically.')}</div>`:''}
+ <div class=pl-grid>${list.map(card).join('')||`<div class="card pl-emp">${T('Belum ada kartu di kategori ini.','No cards yet.')}${PLE?`<br><button class=p onclick="plAdd()">${IC.plus} ${T('Kartu baru','New card')}</button>`:''}</div>`}</div>
+ <div class="card pl-ao"><div class=pl-aoh><div><h3>Add-on</h3><small>${T('Tampil di pop-up detail paket. Klik kategori untuk menyalakan / mematikan.','Shown in the package popup. Tap a category to toggle.')}</small></div>${PLE?`<button class=p onclick="aoAdd()">${IC.plus} Add-on</button>`:''}</div>
+  ${!PLE?A.map(a=>{const cs=String(a.cats||'').split(',').map(s=>s.trim()).filter(Boolean);return `<div class="pl-aor view"><b>${esc(a.name)}</b><span>${esc(a.price)}</span><div class=ao-cs>${CATS.filter(c=>cs.includes(c[0])).map(c=>`<em>${c[1]}</em>`).join('')}</div></div>`}).join(''):A.map((a,i)=>{const cs=String(a.cats||'').split(',').map(s=>s.trim());return `<div class=pl-aor><input class=ao-n value="${esc(a.name)}" placeholder="${T('Nama add-on','Add-on name')}" onchange="aoUp(${i},'name',this.value.trim())"><input class=ao-p value="${esc(a.price)}" placeholder="IDR 25K" onchange="aoUp(${i},'price',this.value.trim())">
    <div class=ao-cs>${CATS.map(([k,l])=>`<button class="${cs.includes(k)?'on':''}" onclick="aoCat(${i},'${k}')">${l}</button>`).join('')}</div>
    <div class=ao-tl><button class=plc-ic onclick="aoMove(${i},-1)" title="${T('Naik','Up')}" ${i?'':'disabled'}>${IC.l}</button><button class=plc-ic onclick="aoMove(${i},1)" title="${T('Turun','Down')}" ${i<A.length-1?'':'disabled'}>${IC.r}</button><button class="plc-ic del" onclick="aoDel(${i})" title="${T('Hapus','Delete')}">${IC.trash}</button></div></div>`}).join('')}
  </div>
@@ -3565,7 +3576,7 @@ views.pricelist=()=>{plMigrate();const list=D.packages.filter(p=>catOf(p)==PLT),
 function navAdd(){const ln=$('#nav .links');if(!ln||ln.querySelector('a[data-k=pricelist]'))return;const s=ln.querySelector('a[data-k=settings]');
  const a=document.createElement('a');a.dataset.k='pricelist';a.setAttribute('onclick',"go('pricelist')");a.innerHTML=ICON.pricelist+'Pricelist';
  const g=s&&s.previousElementSibling&&s.previousElementSibling.classList.contains('rd-gl')?s.previousElementSibling:s;if(g)ln.insertBefore(a,g);else ln.appendChild(a)}
-const _r=render;render=function(){_r.apply(this,arguments);try{navAdd();if(V=='pricelist'){const h=$('#pgh h1'),p=$('#pgh p');if(h)h.textContent='Pricelist';if(p)p.textContent=T('Kartu paket & add-on yang tampil di web pricelist.','Package cards & add-ons shown on the pricelist site.')}
+const _r=render;render=function(){if(V!='pricelist')PLE=0;_r.apply(this,arguments);try{navAdd();if(V=='pricelist'){const h=$('#pgh h1'),p=$('#pgh p');if(h)h.textContent='Pricelist';if(p)p.textContent=T('Kartu paket & add-on yang tampil di web pricelist.','Package cards & add-ons shown on the pricelist site.')}
  $$('#nav a[data-k]').forEach(a=>a.classList.toggle('on',a.dataset.k==V));if(typeof pill=='function')pill();
  const more=$('#bn a:last-child');if(more&&V=='pricelist')more.classList.add('on')}catch(e){console.warn(e)}};
 const _mm=moreMenu;moreMenu=function(){_mm.apply(this,arguments);const ml=$('#mb .ml');if(ml&&!ml.querySelector('[data-pl]'))ml.insertAdjacentHTML('afterbegin',`<a data-pl onclick="cl();go('pricelist')">${ICON.pricelist}Pricelist</a>`)};
@@ -3652,6 +3663,24 @@ document.head.insertAdjacentHTML('beforeend',`<style id=pl-css>
 #v .plc-top select{flex:0 1 auto;min-width:0!important}
 #v .pl-aoh .p,#v .pl-act .p{white-space:nowrap;flex:none}
 @media (max-width:760px){#v .pl-grid{grid-template-columns:minmax(0,1fr)}#v .pl-aor{grid-template-columns:minmax(0,1fr) auto}}
+
+#v .plc-f li>button{opacity:0}
+#v .plc-addf{display:inline-flex!important;align-items:center;gap:8px;align-self:flex-start;margin:6px 0 0!important;padding:0!important;border:0!important;background:none!important;color:var(--ac)!important;font:600 12.5px/1 inherit!important;cursor:pointer;box-shadow:none!important}
+#v .plc-addf i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px dashed color-mix(in srgb,var(--ac) 60%,transparent);color:var(--ac);transition:transform .2s,background .2s}
+#v .plc-addf:hover i{background:var(--ac);color:#fff;border-style:solid;transform:scale(1.06)}
+#v .plc-addf svg{width:14px;height:14px}
+.plc-chip{font:600 11.5px/1 inherit;padding:6px 10px;border-radius:999px;background:var(--pn);color:var(--mu)}
+.plc.view{gap:4px;padding-bottom:18px}
+.plc.view .plc-badge{align-self:center}
+.plc-vnote{font-size:12px;color:var(--mu);margin-top:4px}
+.plc-vname{font-size:21px;font-weight:600;letter-spacing:-.01em;margin-top:2px}
+.plc-vprice{display:flex;align-items:baseline;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--bd)}
+.plc-vprice span{font-size:12px;color:var(--mu);font-weight:600}.plc-vprice b{font-size:30px;letter-spacing:-.02em}.plc-vprice small{margin-left:auto;font-size:12px;color:var(--mu)}
+.plc-f.view li{padding:4px 0;font-size:13.5px;align-items:flex-start}.plc-f.view li>i{margin-top:1px}
+.pl-aor.view{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto}.pl-aor.view span{color:var(--mu)}
+.pl-aor.view em{font-style:normal;font:600 11.5px/1 inherit;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac)}
+#v .pl-done{display:inline-flex;align-items:center;gap:6px;border-radius:999px!important;padding:9px 16px!important;background:#2fa65a!important;color:#fff!important;border:0!important;font-weight:600}
+.pl-editing{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:10px 14px;border-radius:14px;font-size:13px;font-weight:600;color:#8a5a12;background:#fbf1dc;border:1px solid #efd9a8}
 </style>`);
 try{render()}catch(e){}
 })();
