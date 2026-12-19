@@ -4428,4 +4428,135 @@ window.bmRevL=id=>{const b=(__BM()).find(x=>x.id==id);if(!b)return;const c=__bmC
 })();
 
 </script>
+<script id="halona-rapi-5js">
+/* ===== Halona rapi 5: tab Keuangan dari data client yang sebenarnya + bagian owner ===== */
+(()=>{if(window.__CL)return;
+const num=v=>{if(typeof v=='number')return isFinite(v)?v:0;const s=String(v==null?'':v).trim();if(!s)return 0;if(/^-?\d+(\.\d+)?$/.test(s))return +s;const d=s.replace(/[^\d-]/g,'');return +d||0};
+const yes=v=>v===true||/^(true|1|ya|yes|lunas|sudah)$/i.test(String(v||'').trim());
+const MNI={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,agt:8,aug:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12};
+const p2=n=>String(n).padStart(2,'0');
+/* tanggal sesi apa pun formatnya (2026-12-19, 19/12/2026, 19 Des 2026) -> yyyy-mm-dd */
+const tg=c=>{const s=String(c&&c.tgl||'').trim();let m;
+ if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+p2(m[2])+'-'+p2(m[3]);
+ if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/))return m[3]+'-'+p2(m[2])+'-'+p2(m[1]);
+ if(m=s.match(/(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})/)){const k=MNI[m[2].toLowerCase()];if(k)return m[3]+'-'+p2(k)+'-'+p2(m[1])}
+ return ''};
+const ym=d=>d.slice(0,7);
+const H=s=>esc(s==null?'':String(s));
+const MN='Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ');
+const MNL='Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ');
+const perLbl=k=>k=='all'?T('Keseluruhan','All time'):/^\d{4}$/.test(k)?T('Tahun ','Year ')+k:(MNL[+k.slice(5,7)-1]||'')+' '+k.slice(0,4);
+let FP=null,FQ='',FS='date';
+const curYM=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)};
+const owner=()=>{const o=D.settings.owner;if(o!=null&&o!=='')return o;const h=(D.freelancers||[]).find(f=>/^hasby/i.test(f.nama||''));return h?h.nama:''};
+window.finOwner=v=>{D.settings.owner=v;save();render()};
+window.finPer=v=>{FP=v;render()};window.finQ=v=>{FQ=v;const e=document.getElementById('finT');if(e)e.innerHTML=tbl(rowsP())};window.finS=v=>{FS=v;const e=document.getElementById('finT');if(e)e.innerHTML=tbl(rowsP())};
+const inPer=(d,k)=>k=='all'?true:/^\d{4}$/.test(k)?d.slice(0,4)==k:ym(d)==k;
+const norm=c=>{const d=tg(c),h=num(c.harga),m=num(c.masuk),f=c.fl?num(c.fee):0;return{c,d,h,m,s:Math.max(h-m,0),f,fp:!!c.fl&&f>0&&yes(c.feePaid),fl:String(c.fl||'').trim()}};
+const all=()=>(D.clients||[]).map(norm);
+const rowsP=()=>{const k=FP||curYM(),q=FQ.trim().toLowerCase();let L=all().filter(r=>r.d?inPer(r.d,k):k=='all');
+ if(q)L=L.filter(r=>[r.c.nama,r.c.univ,r.c.paket,r.fl].join(' ').toLowerCase().includes(q));
+ const S={date:(a,b)=>(b.d||'').localeCompare(a.d||''),sisa:(a,b)=>b.s-a.s,harga:(a,b)=>b.h-a.h,fl:(a,b)=>a.fl.localeCompare(b.fl)};return L.sort(S[FS]||S.date)};
+function sum(L){const o={n:L.length,h:0,m:0,s:0,f:0,fp:0,fu:0,lunas:0,dp:0,nol:0,done:0};const t=ymdT();
+ L.forEach(r=>{o.h+=r.h;o.m+=r.m;o.s+=r.s;o.f+=r.f;if(r.fp)o.fp+=r.f;else o.fu+=r.f;if(r.h>0&&r.m>=r.h)o.lunas++;else if(r.m>0)o.dp++;else o.nol++;if(r.d&&r.d<=t)o.done++});
+ o.laba=o.h-o.f;o.kas=o.m-o.fp;return o}
+const ymdT=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const pc=(a,b)=>b?Math.round(a/b*100):0;
+function tbl(L){if(!L.length)return `<div class=fn-emp>${T('Tidak ada sesi di periode ini.','No sessions in this period.')}</div>`;
+ return `<div class=fn-tw><div class="fn-r fn-rh"><span>${T('Tanggal','Date')}</span><span>Client</span><span>${T('Paket','Package')}</span><span class=r>${T('Harga','Price')}</span><span class=r>${T('Masuk','Paid')}</span><span class=r>${T('Sisa','Due')}</span><span>FG</span><span class=r>Fee</span></div>
+ ${L.map(r=>`<div class=fn-r onclick="dtl('${H(r.c.id)}')"><span class=dt>${r.d?H(fTgl(r.d)):'-'}</span><span class=n><b>${H(r.c.nama)}</b><small>${H(r.c.univ||'')}</small></span><span class=pk>${H(r.c.paket||'-')}</span><span class="r h">${rp(r.h)}</span><span class="r m">${rp(r.m)}</span><span class="r s ${r.s?'bad':'ok'}">${r.s?rp(r.s):T('Lunas','Paid')}</span><span class=fl>${r.fl?H(r.fl):'-'}</span><span class="r f">${r.f?rp(r.f)+`<small class="${r.fp?'ok':'bad'}">${r.fp?T('dibayar','paid'):T('belum','unpaid')}</small>`:'-'}</span></div>`).join('')}</div>`}
+views.finance=function(){
+ const k=FP||curYM(),own=owner(),A=all(),L=rowsP(),P=A.filter(r=>r.d?inPer(r.d,k):k=='all'),x=sum(P),
+  months=[...new Set(A.map(r=>r.d&&ym(r.d)).filter(Boolean))].sort().reverse(),years=[...new Set(A.map(r=>r.d&&r.d.slice(0,4)).filter(Boolean))].sort().reverse(),
+  nod=A.filter(r=>!r.d).length;
+ /* owner */
+ const ownFee=P.filter(r=>r.fl&&r.fl==own).reduce((a,r)=>a+r.f,0),othFee=x.f-ownFee,othPaid=P.filter(r=>r.fl&&r.fl!=own&&r.fp).reduce((a,r)=>a+r.f,0),
+  ownTot=x.h-othFee,ownCash=x.m-othPaid,ownJobs=P.filter(r=>r.fl==own).length;
+ /* freelance */
+ const FL={};P.filter(r=>r.fl).forEach(r=>{const o=FL[r.fl]=FL[r.fl]||{n:0,f:0,p:0};o.n++;o.f+=r.f;if(r.fp)o.p+=r.f});
+ const fls=Object.entries(FL).sort((a,b)=>b[1].f-a[1].f);
+ /* grafik 12 bulan */
+ const yr=/^\d{4}$/.test(k)?k:(k=='all'?String(new Date().getFullYear()):k.slice(0,4)),
+  by=Array.from({length:12},(_,i)=>sum(A.filter(r=>r.d&&ym(r.d)==yr+'-'+p2(i+1)))),mx=Math.max(1,...by.map(s=>s.h));
+ const pkg={};P.forEach(r=>{const n=r.c.paket||'-';const o=pkg[n]=pkg[n]||{n:0,h:0};o.n++;o.h+=r.h});const pks=Object.entries(pkg).sort((a,b)=>b[1].h-a[1].h);
+ const opt=(v,l)=>`<option value="${v}" ${k==v?'selected':''}>${l}</option>`;
+ return `<div class=fn>
+ <div class=fn-bar><select onchange="finPer(this.value)">${opt(curYM(),T('Bulan ini','This month')+' · '+perLbl(curYM()))}${months.filter(m=>m!=curYM()).map(m=>opt(m,perLbl(m))).join('')}${years.map(y=>opt(y,T('Tahun ','Year ')+y)).join('')}${opt('all',T('Keseluruhan','All time'))}</select>
+  <span class=fn-sub>${x.n} ${T('sesi','sessions')} · ${x.done} ${T('sudah berjalan','done')}${nod?` · <em>${nod} ${T('client tanpa tanggal tidak dihitung','clients without a date are not counted')}</em>`:''}</span></div>
+ <div class=fn-hero><div><small>${T('Omset','Revenue')} · ${perLbl(k)}</small><b>${rp(x.h)}</b><span>${T('Total harga semua sesi di periode ini (paket + add-on).','Total price of all sessions in this period (package + add-ons).')}</span></div>
+  <div class=fn-hb><div class=fn-hbar><i style="width:${pc(x.m,x.h)}%"></i></div><div class=fn-hl><span><u class=a></u>${T('Masuk','Paid')} ${pc(x.m,x.h)}%</span><span><u></u>${T('Belum dibayar','Unpaid')} ${rp(x.s)}</span></div></div></div>
+ <div class=fn-k>
+  <div><small>${T('Uang masuk','Cash in')}</small><b>${rp(x.m)}</b><span>${x.lunas} ${T('lunas','paid')} · ${x.dp} DP · ${x.nol} ${T('belum bayar','unpaid')}</span></div>
+  <div><small>${T('Piutang (sisa tagihan)','Receivables')}</small><b class=bad>${rp(x.s)}</b><span>${x.dp+x.nol} client ${T('belum lunas','not paid')}</span></div>
+  <div><small>${T('Fee freelance','Freelance fees')}</small><b>${rp(x.f)}</b><span>${rp(x.fp)} ${T('dibayar','paid')} · <em class=bad>${rp(x.fu)} ${T('belum','unpaid')}</em></span></div>
+  <div><small>${T('Laba bersih','Net profit')}</small><b class=ok>${rp(x.laba)}</b><span>${T('Omset − semua fee','Revenue − all fees')} · ${T('kas sekarang ','cash now ')}${rp(x.kas)}</span></div></div>
+ <div class=fn-own><div class=fn-oh><div><small>${T('Bagian owner','Owner share')}</small><h3>${own?H(own):T('Owner belum dipilih','No owner set')}</h3></div>
+  <label>${T('Owner','Owner')}<select onchange="finOwner(this.value)"><option value="">-</option>${(D.freelancers||[]).map(f=>`<option ${f.nama==own?'selected':''}>${H(f.nama)}</option>`).join('')}</select></label></div>
+  ${own?`<div class=fn-og><div><small>${T('Total yang didapat','Total earned')}</small><b>${rp(ownTot)}</b><span>${T('Omset − fee freelance lain','Revenue − other freelancers\' fees')}</span></div>
+   <div><small>${T('Sudah di tangan','Already in hand')}</small><b>${rp(ownCash)}</b><span>${T('Uang masuk − fee lain yang sudah dibayar','Cash in − other fees already paid')}</span></div>
+   <div><small>${T('Masih akan masuk','Still to come')}</small><b>${rp(ownTot-ownCash)}</b><span>${T('Sisa tagihan client − fee lain yang belum dibayar','Client balance − unpaid other fees')}</span></div></div>
+   <div class=fn-ob><span>${T('Laba bersih','Net profit')} <b>${rp(x.laba)}</b></span><span>+ ${T('fee motret sendiri','own shooting fee')} (${ownJobs} job) <b>${rp(ownFee)}</b></span><span>= <b>${rp(ownTot)}</b></span></div>`
+  :`<div class=fn-emp>${T('Pilih siapa owner-nya supaya bagiannya dihitung.','Pick the owner to calculate their share.')}</div>`}</div>
+ <div class=fn-2><div class="card fn-c"><h3>${T('Per bulan · ','Per month · ')}${yr}</h3><div class=fn-ch>${by.map((s,i)=>`<div class="fn-col${yr+'-'+p2(i+1)==k?' on':''}" title="${MNL[i]}: ${T('omset','revenue')} ${rp(s.h)} · ${T('masuk','paid')} ${rp(s.m)} · ${T('laba','profit')} ${rp(s.laba)}" onclick="finPer('${yr}-${p2(i+1)}')"><div class=fn-bs><i class=h style="height:${s.h/mx*100}%"></i><i class=m style="height:${s.m/mx*100}%"></i></div><span>${MN[i]}</span></div>`).join('')}</div><div class=fn-hl><span><u class=h></u>${T('Omset','Revenue')}</span><span><u class=a></u>${T('Uang masuk','Cash in')}</span><span style="margin-left:auto">${T('Klik bulan untuk melihat detail','Click a month to see details')}</span></div></div>
+  <div class="card fn-c"><h3>${T('Fee per freelance','Fee per freelancer')}</h3>${fls.length?fls.map(([n,o])=>`<div class=fn-fl><span><b>${H(n)}${n==own?` <em>owner</em>`:''}</b><small>${o.n} job</small></span><span class=r><b>${rp(o.f)}</b><small class="${o.f-o.p?'bad':'ok'}">${o.f-o.p?T('belum dibayar ','unpaid ')+rp(o.f-o.p):T('semua dibayar','all paid')}</small></span></div>`).join(''):`<div class=fn-emp>${T('Belum ada job freelance.','No freelance jobs.')}</div>`}
+  ${pks.length?`<h3 style="margin-top:16px">${T('Per paket','Per package')}</h3>${pks.map(([n,o])=>`<div class=fn-fl><span><b>${H(n)}</b><small>${o.n} ${T('sesi','sessions')}</small></span><span class=r><b>${rp(o.h)}</b><small>${pc(o.h,x.h)}%</small></span></div>`).join('')}`:''}</div></div>
+ <div class="card fn-c"><div class=fn-th><h3>${T('Rincian sesi','Session details')}</h3><input type=search placeholder="${T('Cari client / paket / FG','Search client / package / FG')}" value="${H(FQ)}" oninput="finQ(this.value)"><select onchange="finS(this.value)">${[['date',T('Terbaru','Newest')],['sisa',T('Sisa terbesar','Largest due')],['harga',T('Harga terbesar','Highest price')],['fl','FG']].map(([v,l])=>`<option value=${v} ${FS==v?'selected':''}>${l}</option>`).join('')}</select></div><div id=finT>${tbl(L)}</div></div>
+ </div>`};
+document.head.insertAdjacentHTML('beforeend',`<style id=rapi5-css>
+body:has(.fn) #pgh select.per{display:none}
+.fn{display:flex;flex-direction:column;gap:14px}
+.fn .bad{color:var(--bad)}.fn .ok{color:var(--ok)}
+.fn-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#v .fn-bar select{width:auto;min-width:220px;margin:0;height:40px;border-radius:12px;font-weight:600}
+.fn-sub{color:var(--mu);font-size:12.5px}.fn-sub em{font-style:normal;color:var(--bad)}
+.fn-hero{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:end;padding:22px 24px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#1e3a8a,#2b7fff 70%,#62b8ff)}
+.fn-hero small{display:block;font-size:12px;opacity:.85;font-weight:600}
+.fn-hero b{display:block;font-size:34px;letter-spacing:-.02em;margin:4px 0 2px}
+.fn-hero span{font-size:12px;opacity:.8}
+.fn-hbar{height:10px;border-radius:9px;background:#ffffff40;overflow:hidden}.fn-hbar i{display:block;height:100%;background:#fff;border-radius:9px}
+.fn-hl{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--mu)}.fn-hero .fn-hl{color:#fff;opacity:.92}
+.fn-hl u{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:#ffffff66;vertical-align:-1px}.fn-hl u.a{background:#fff}
+.fn-c .fn-hl u.h{background:color-mix(in srgb,var(--ac) 35%,var(--pn))}.fn-c .fn-hl u.a{background:var(--ac)}
+.fn-k{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fn-k>div,.fn-og>div{padding:16px;border-radius:20px;background:var(--card);min-width:0}
+.fn-k small,.fn-og small{display:block;font-size:12px;color:var(--mu);font-weight:600}
+.fn-k b,.fn-og b{display:block;font-size:20px;margin:4px 0 3px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-k span,.fn-og span{display:block;font-size:11.5px;color:var(--mu);line-height:1.4}.fn-k em{font-style:normal}
+.fn-own{padding:18px;border-radius:24px;background:var(--card);border:1.5px solid color-mix(in srgb,var(--ac) 30%,var(--bd))}
+.fn-oh{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.fn-oh small{font-size:12px;color:var(--ac);font-weight:700;text-transform:uppercase;letter-spacing:.05em}.fn-oh h3{margin:2px 0 0;font-size:20px}
+#v .fn-oh label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu);margin:0}#v .fn-oh select{margin:0;width:auto;min-width:140px;height:36px}
+.fn-og{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.fn-og>div{background:var(--pn)}
+.fn-og>div:first-child{background:color-mix(in srgb,var(--ac) 12%,var(--card))}.fn-og>div:first-child b{color:var(--ac);font-size:24px}
+.fn-ob{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12.5px;color:var(--mu)}.fn-ob b{color:var(--tx)}
+.fn-2{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+.fn-c h3{margin:0 0 12px;font-size:15px}
+.fn-ch{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:190px;align-items:end}
+.fn-col{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;cursor:pointer}
+.fn-bs{position:relative;flex:1;width:100%;max-width:34px;border-radius:8px;background:var(--pn)}
+.fn-bs i{position:absolute;left:0;right:0;bottom:0;border-radius:8px}.fn-bs i.h{background:color-mix(in srgb,var(--ac) 35%,var(--pn))}.fn-bs i.m{background:var(--ac);left:25%;right:25%}
+.fn-col span{font-size:10.5px;color:var(--mu)}.fn-col.on span{color:var(--tx);font-weight:700}.fn-col.on .fn-bs{outline:2px solid color-mix(in srgb,var(--ac) 40%,transparent)}
+.fn-fl{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--bd)}.fn-fl:first-of-type{border-top:0}
+.fn-fl span{display:flex;flex-direction:column;min-width:0}.fn-fl .r{text-align:right;align-items:flex-end}
+.fn-fl b{font-size:13.5px}.fn-fl small{font-size:11.5px;color:var(--mu)}.fn-fl em{font-style:normal;font-size:10px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--ac) 14%,var(--card));color:var(--ac);margin-left:4px}
+.fn-th{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.fn-th h3{margin:0 auto 0 0}
+#v .fn-th input,#v .fn-th select{margin:0;width:auto;height:38px}#v .fn-th input{min-width:240px}
+.fn-tw{overflow:auto;max-height:560px}
+.fn-r{display:grid;grid-template-columns:110px minmax(0,1.6fr) minmax(0,1.3fr) 110px 110px 110px 80px 110px;gap:10px;align-items:start;padding:10px;border-bottom:1px solid var(--bd);font-size:12.5px;cursor:pointer}
+.fn-r:not(.fn-rh):hover{background:var(--pn)}
+.fn-rh{position:sticky;top:0;background:var(--card);font-size:11px;color:var(--mu);font-weight:600;cursor:default;z-index:1}
+.fn-r .r{text-align:right;white-space:nowrap}.fn-r small{display:block;font-size:11px;color:var(--mu)}.fn-r small.ok{color:var(--ok)}.fn-r small.bad{color:var(--bad)}.fn-r .s.bad{color:var(--bad);font-weight:600}.fn-r .s.ok{color:var(--ok);font-weight:600}
+.fn-emp{padding:16px;border-radius:14px;background:var(--pn);color:var(--mu);text-align:center;font-size:12.5px}
+@media(max-width:900px){.fn-k{grid-template-columns:1fr 1fr}.fn-2{grid-template-columns:1fr}.fn-hero{grid-template-columns:1fr}}
+@media(max-width:640px){.fn-hero{padding:18px;border-radius:20px}.fn-hero b{font-size:27px}.fn-k b,.fn-og b{font-size:16px}.fn-og{grid-template-columns:1fr}.fn-og>div:first-child b{font-size:21px}
+ .fn-oh{flex-direction:column;align-items:flex-start}.fn-th h3{width:100%}#v .fn-th input{min-width:0;flex:1}#v .fn-bar select{min-width:0;width:100%}
+ .fn-rh{display:none!important}
+ .fn-r{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 2px}
+ .fn-r .dt{grid-column:1/-1;font-size:11px;color:var(--mu)}.fn-r .n{grid-column:1}.fn-r .s{grid-column:2;grid-row:2}
+ .fn-r .pk,.fn-r .h,.fn-r .m,.fn-r .f{display:none}.fn-r .fl{grid-column:1/-1;font-size:11px;color:var(--mu)}.fn-r .fl:before{content:"FG · "}
+ .fn-ch{height:150px;gap:3px}}
+</style>`);
+})();
+
+</script>
 </body></html>
