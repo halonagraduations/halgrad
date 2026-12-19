@@ -392,7 +392,7 @@ window.__CL=/[?&](pick|folder)=/.test(location.search)</script><style>/* ===== v
    else fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,keepalive:true}).catch(function(){})}catch(e){}};
  var pt=0;window.__trkPick=function(){clearTimeout(pt);pt=setTimeout(function(){send('pick')},1200)};
  setInterval(function(){if(document.visibilityState==='visible'&&Date.now()-last<60000)act++},1000);
- setInterval(function(){if(document.visibilityState==='visible')send('beat')},20000);
+ setInterval(function(){if(document.visibilityState==='visible')send('beat')},10000);
  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')send('beat',1);else bump()});
  addEventListener('pagehide',function(){send('beat',1)});
  send('open')};})();
@@ -461,7 +461,7 @@ html body .bm-av img.ok{opacity:1}
 <script>
 (function(){
  if(window.__CL)return;
- const PINDEF='7800',PINGET=()=>{let p='';try{p=D.settings.pin||''}catch(e){}if(!/^\d{4}$/.test(p)){try{p=localStorage.getItem('wm_pinv')||''}catch(e){}}return /^\d{4}$/.test(p)?p:PINDEF},LOCK_AFTER=5,LOCK_MS=30000;
+ const PINDEF='8800',PINGET=()=>{let p='';try{p=D.settings.pin||''}catch(e){}if(!/^\d{4}$/.test(p)){try{p=localStorage.getItem('wm_pinv')||''}catch(e){}}return /^\d{4}$/.test(p)?p:PINDEF},LOCK_AFTER=5,LOCK_MS=30000;
  window.pinGet=PINGET;
  let want,ov,dots,tt,ss,buf='',cb=null,canCancel=false,fails=0,until=0,tmr=0,busy=false;
  const SK=()=>{try{return sessionStorage}catch(e){return null}};
@@ -2802,8 +2802,10 @@ window.svTest=async function(id){const o=sel1(id);if(!o)return;const w=window.op
 const oldLoad=window.pkLoad;
 window.pkLoad=pkLoad=async function(q){const u=D.settings.url;if(!u){if(!q)toast(T('Isi URL Apps Script di Setting','Set Apps Script URL in Settings'));return}
  if(!q)toast('⏳ '+T('Memuat...','Loading...'));let n=0;
- await Promise.all([...(D.sel||[]).map(async o=>{try{const r=await fetch(u+'?action=getPicks&id='+o.id+'&t='+Date.now()),j=await r.json(),p=(j.picks||[]).slice(-1)[0];if(p){const old=D.picks[o.id];if(!old||old.count!=p.count||old.at!=p.at)n++;D.picks[o.id]=pkMk(j.picks)}}catch(e){}}),
+ const PA=window.pkAllFetch?await pkAllFetch(u):null;
+ await Promise.all([...(PA?[]:(D.sel||[])).map(async o=>{try{const r=await fetch(u+'?action=getPicks&id='+o.id+'&t='+Date.now()),j=await r.json(),p=(j.picks||[]).slice(-1)[0];if(p){const old=D.picks[o.id];if(!old||old.count!=p.count||old.at!=p.at)n++;D.picks[o.id]=pkMk(j.picks)}}catch(e){}}),
   (async()=>{try{const r=await fetch(u+(u.includes('?')?'&':'?')+'action=getViews&t='+Date.now()),j=await r.json();if(j&&j.views){VW=j.views;window.SVV=VW;try{localStorage.setItem('sv_views',JSON.stringify(VW))}catch(e){}SV.okAt=NOW();SV.err=''}else{SV.err=(j&&j.error)||T('Apps Script belum mendukung getViews','Apps Script does not support getViews yet')}}catch(e){SV.err=T('tidak bisa terhubung','cannot connect')}})()]);
+ if(PA){(D.sel||[]).forEach(o=>{const a=PA[o.id];if(a&&a.length){const p=a[a.length-1],old=D.picks[o.id];if(!old||old.count!=p.count||old.at!=p.at)n++;D.picks[o.id]=pkMk(a)}})}
  if(n)persist();SV.at=NOW();if(V=='photo')svDraw();if(!q)toast('✓ '+T('Data diperbarui','Data refreshed'))};
 setInterval(()=>{if(V=='photo'&&document.visibilityState=='visible'&&D.settings.url&&!document.querySelector('#m[style*="flex"]'))pkLoad(1)},30000);
 /* link otomatis: tiap client yang sudah punya folder Drive langsung dibuatkan link (isi pilihan boleh kosong) */
@@ -2946,7 +2948,7 @@ const ED=window.ED={busy:0,err:'',last:0,at:0,more:0},MAX=3;
 D.ed=D.ed||{};D.edSkip=D.edSkip||{};
 const FID=s=>{s=String(s||'');return(s.match(/folders\/([\w-]+)/)||s.match(/[?&]id=([\w-]+)/)||s.match(/^([\w-]{15,})$/)||[])[1]||''},
  edY=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
- T0=x=>{const n=+x;if(n>1e11)return n;const d=new Date(x).getTime();return isNaN(d)?0:d},
+ T0=x=>{const n=+x;if(n>1e11)return n;let d=new Date(String(x||'').trim().replace(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})/,'$1T$2')).getTime();if(isNaN(d))d=new Date(x).getTime();return isNaN(d)?0:d},
  edD=d=>{if(!d)return'';const x=new Date(d+'T00:00');return isNaN(x)?'':x.toLocaleDateString('id-ID',{day:'numeric',month:'short'})},
  ic=k=>(typeof ICON!='undefined'&&ICON[k])||'';
 
@@ -2975,17 +2977,18 @@ async function edLoad(manual){
  ED.busy=1;ED.err='';edRefresh();
  const chunks=[];for(let i=0;i<ids.length;i+=5)chunks.push(ids.slice(i,i+5));
  try{
-  await Promise.all(chunks.map(async ch=>{
+  if(window.pkAllLoad)try{await pkAllLoad()}catch(e){}
+  for(const ch of chunks){await (async()=>{
    const j=await api({action:'editStatus',ids:ch});
    if(!j||!j.items)throw Error('NOEDIT');
    ch.forEach(id=>{const r=j.items[id];if(!r)return;
     if(r.st=='gone')D.ed[id]={st:'gone',ts:Date.now()};
-    else D.ed[id]={st:r.st,e:+r.e||0,o:+r.o||0,eu:r.eu||'',ou:r.ou||'',ts:Date.now()}})}));
+    else D.ed[id]={st:r.st,e:+r.e||0,o:+r.o||0,eu:r.eu||'',ou:r.ou||'',ts:Date.now()}});persist();edRefresh()})()}
   ED.at=Date.now();persist();
   if(manual)toast('✓ '+T('Antrean edit diperbarui','Edit queue updated'))
  }catch(e){ED.err=(e.message=='NOEDIT'||/unknown|action|tidak dikenal|bukan JSON|Code\.gs/i.test(e.message))?'noedit':e.message}
  ED.busy=0;edRefresh()}
-window.edLoad=edLoad;
+window.edLoad=edLoad;window.edRefresh=()=>edRefresh();
 
 function edPending(){
  const ready=[],wait=[];
@@ -3115,7 +3118,7 @@ label.bm-need select{border-color:#e5484d!important;box-shadow:0 0 0 3px #e5484d
 #bm .bm-st.lns{background:#e8f0ff;color:#2b6fd6}#bm .bm-lns:before{background:linear-gradient(90deg,#2b7fff,#62b8ff)!important}
 </style>
 <script>/* ===== Booking Masuk dari form klien (menu Booking = daftar masuk + popup review) ===== */
-const PINHAPUS=()=>D.settings.pinDel||'2323';
+const PINHAPUS=()=>{const p=D.settings.pinDel;return /^\d{4}$/.test(p||'')&&p!='2323'?p:'8800'};
 (()=>{if(window.__CL)return;
 let BM=[],pesan='',terakhir=0,poll;
 const req=d=>api({action:'book',data:{...d,key:localStorage.getItem('hs_key')||''}});
@@ -4399,10 +4402,10 @@ window.svSendNow=cid=>{const c=D.clients.find(x=>x.id==cid);if(!c||!dig(c.wa))re
  window.open(wa(c.wa,t.value),'_blank')};
 window.svCopyMsg=()=>{const t=$('#svzM');if(!t)return;navigator.clipboard.writeText(t.value).then(()=>toast('✓ '+T('Pesan disalin','Message copied')),()=>{t.select()})};
 /* refresh popup saat data live berubah */
-setInterval(()=>{if(!SVK||!isOpen())return;const r=findRow(SVK);if(!r)return;const cur=JSON.stringify([r.k,r.v&&r.v.last,r.pk&&r.pk.count]);const b=$('#mb .svz');if(b&&b.dataset.sig&&b.dataset.sig!=cur){const t=$('#svzM'),keep=t&&t.dataset.ed?t.value:null;drawSel(r);if(keep!=null){const n=$('#svzM');if(n){n.value=keep;n.dataset.ed=1}}}const nb=$('#mb .svz');if(nb)nb.dataset.sig=cur},5000);
+setInterval(()=>{if(!SVK||!isOpen())return;const r=findRow(SVK);if(!r)return;const cur=JSON.stringify([r.k,r.v&&r.v.last,r.pk&&r.pk.count]);const b=$('#mb .svz');if(b&&b.dataset.sig&&b.dataset.sig!=cur){const t=$('#svzM'),keep=t&&t.dataset.ed?t.value:null,bx=$('#m>div'),sc=bx?bx.scrollTop:0;drawSel(r);const bx2=$('#m>div');if(bx2)bx2.scrollTop=sc;if(keep!=null){const n=$('#svzM');if(n){n.value=keep;n.dataset.ed=1}}}const nb=$('#mb .svz');if(nb)nb.dataset.sig=cur},2500);
 /* live polling tetap jalan walau popup Selector terbuka */
 setInterval(async()=>{const u=D.settings.url;if(!u||V!='photo'||!isOpen()||document.visibilityState!='visible')return;
- try{const r=await fetch(u+(u.includes('?')?'&':'?')+'action=getViews&t='+Date.now()),j=await r.json();if(j&&j.views&&window.svSetViews)svSetViews(j.views)}catch(e){}},6000);
+ try{const r=await fetch(u+(u.includes('?')?'&':'?')+'action=getViews&t='+Date.now()),j=await r.json();if(j&&j.views&&window.svSetViews)svSetViews(j.views)}catch(e){}},4000);
 
 /* ---------- 5. Booking Masuk: klik kartu = popup review ---------- */
 window.bmOpen=(e,id)=>{if(e&&e.target.closest('a,button'))return;const B=(window.__BM?__BM():[]),b=B.find(x=>x.id==id);if(!b)return;
@@ -4446,15 +4449,15 @@ const H=s=>esc(s==null?'':String(s));
 const MN='Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ');
 const MNL='Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ');
 const perLbl=k=>k=='all'?T('Keseluruhan','All time'):/^\d{4}$/.test(k)?T('Tahun ','Year ')+k:(MNL[+k.slice(5,7)-1]||'')+' '+k.slice(0,4);
-let FP=null,FQ='',FS='date';
+let FQ='',FS='date';const FPk=()=>OM=='cur'?curYM():OM=='all'?'all':OM;
 const curYM=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)};
 const owner=()=>{const o=D.settings.owner;if(o!=null&&o!=='')return o;const h=(D.freelancers||[]).find(f=>/^hasby/i.test(f.nama||''));return h?h.nama:''};
 window.finOwner=v=>{D.settings.owner=v;save();render()};
-window.finPer=v=>{FP=v;render()};window.finQ=v=>{FQ=v;const e=document.getElementById('finT');if(e)e.innerHTML=tbl(rowsP())};window.finS=v=>{FS=v;const e=document.getElementById('finT');if(e)e.innerHTML=tbl(rowsP())};
+window.finPer=v=>{OM=v==curYM()?'cur':v;OY=0;render()};window.finQ=v=>{FQ=v;const e=document.getElementById('finT');if(e)e.innerHTML=tbl(rowsP())};window.finS=v=>{FS=v;const e=document.getElementById('finT');if(e)e.innerHTML=tbl(rowsP())};
 const inPer=(d,k)=>k=='all'?true:/^\d{4}$/.test(k)?d.slice(0,4)==k:ym(d)==k;
 const norm=c=>{const d=tg(c),h=num(c.harga),m=num(c.masuk),f=c.fl?num(c.fee):0;return{c,d,h,m,s:Math.max(h-m,0),f,fp:!!c.fl&&f>0&&yes(c.feePaid),fl:String(c.fl||'').trim()}};
 const all=()=>(D.clients||[]).map(norm);
-const rowsP=()=>{const k=FP||curYM(),q=FQ.trim().toLowerCase();let L=all().filter(r=>r.d?inPer(r.d,k):k=='all');
+const rowsP=()=>{const k=FPk(),q=FQ.trim().toLowerCase();let L=all().filter(r=>r.d?inPer(r.d,k):k=='all');
  if(q)L=L.filter(r=>[r.c.nama,r.c.univ,r.c.paket,r.fl].join(' ').toLowerCase().includes(q));
  const S={date:(a,b)=>(b.d||'').localeCompare(a.d||''),sisa:(a,b)=>b.s-a.s,harga:(a,b)=>b.h-a.h,fl:(a,b)=>a.fl.localeCompare(b.fl)};return L.sort(S[FS]||S.date)};
 function sum(L){const o={n:L.length,h:0,m:0,s:0,f:0,fp:0,fu:0,lunas:0,dp:0,nol:0,done:0};const t=ymdT();
@@ -4466,7 +4469,7 @@ function tbl(L){if(!L.length)return `<div class=fn-emp>${T('Tidak ada sesi di pe
  return `<div class=fn-tw><div class="fn-r fn-rh"><span>${T('Tanggal','Date')}</span><span>Client</span><span>${T('Paket','Package')}</span><span class=r>${T('Harga','Price')}</span><span class=r>${T('Masuk','Paid')}</span><span class=r>${T('Sisa','Due')}</span><span>FG</span><span class=r>Fee</span></div>
  ${L.map(r=>`<div class=fn-r onclick="dtl('${H(r.c.id)}')"><span class=dt>${r.d?H(fTgl(r.d)):'-'}</span><span class=n><b>${H(r.c.nama)}</b><small>${H(r.c.univ||'')}</small></span><span class=pk>${H(r.c.paket||'-')}</span><span class="r h">${rp(r.h)}</span><span class="r m">${rp(r.m)}</span><span class="r s ${r.s?'bad':'ok'}">${r.s?rp(r.s):T('Lunas','Paid')}</span><span class=fl>${r.fl?H(r.fl):'-'}</span><span class="r f">${r.f?rp(r.f)+`<small class="${r.fp?'ok':'bad'}">${r.fp?T('dibayar','paid'):T('belum','unpaid')}</small>`:'-'}</span></div>`).join('')}</div>`}
 views.finance=function(){
- const k=FP||curYM(),own=owner(),A=all(),L=rowsP(),P=A.filter(r=>r.d?inPer(r.d,k):k=='all'),x=sum(P),
+ const k=FPk(),own=owner(),A=all(),L=rowsP(),P=A.filter(r=>r.d?inPer(r.d,k):k=='all'),x=sum(P),
   months=[...new Set(A.map(r=>r.d&&ym(r.d)).filter(Boolean))].sort().reverse(),years=[...new Set(A.map(r=>r.d&&r.d.slice(0,4)).filter(Boolean))].sort().reverse(),
   nod=A.filter(r=>!r.d).length;
  /* owner */
@@ -4480,31 +4483,26 @@ views.finance=function(){
   by=Array.from({length:12},(_,i)=>sum(A.filter(r=>r.d&&ym(r.d)==yr+'-'+p2(i+1)))),mx=Math.max(1,...by.map(s=>s.h));
  const pkg={};P.forEach(r=>{const n=r.c.paket||'-';const o=pkg[n]=pkg[n]||{n:0,h:0};o.n++;o.h+=r.h});const pks=Object.entries(pkg).sort((a,b)=>b[1].h-a[1].h);
  const opt=(v,l)=>`<option value="${v}" ${k==v?'selected':''}>${l}</option>`;
- return `<div class=fn>
- <div class=fn-bar><select onchange="finPer(this.value)">${opt(curYM(),T('Bulan ini','This month')+' · '+perLbl(curYM()))}${months.filter(m=>m!=curYM()).map(m=>opt(m,perLbl(m))).join('')}${years.map(y=>opt(y,T('Tahun ','Year ')+y)).join('')}${opt('all',T('Keseluruhan','All time'))}</select>
-  <span class=fn-sub>${x.n} ${T('sesi','sessions')} · ${x.done} ${T('sudah berjalan','done')}${nod?` · <em>${nod} ${T('client tanpa tanggal tidak dihitung','clients without a date are not counted')}</em>`:''}</span></div>
- <div class=fn-hero><div><small>${T('Omset','Revenue')} · ${perLbl(k)}</small><b>${rp(x.h)}</b><span>${T('Total harga semua sesi di periode ini (paket + add-on).','Total price of all sessions in this period (package + add-ons).')}</span></div>
-  <div class=fn-hb><div class=fn-hbar><i style="width:${pc(x.m,x.h)}%"></i></div><div class=fn-hl><span><u class=a></u>${T('Masuk','Paid')} ${pc(x.m,x.h)}%</span><span><u></u>${T('Belum dibayar','Unpaid')} ${rp(x.s)}</span></div></div></div>
- <div class=fn-k>
-  <div><small>${T('Uang masuk','Cash in')}</small><b>${rp(x.m)}</b><span>${x.lunas} ${T('lunas','paid')} · ${x.dp} DP · ${x.nol} ${T('belum bayar','unpaid')}</span></div>
-  <div><small>${T('Piutang (sisa tagihan)','Receivables')}</small><b class=bad>${rp(x.s)}</b><span>${x.dp+x.nol} client ${T('belum lunas','not paid')}</span></div>
-  <div><small>${T('Fee freelance','Freelance fees')}</small><b>${rp(x.f)}</b><span>${rp(x.fp)} ${T('dibayar','paid')} · <em class=bad>${rp(x.fu)} ${T('belum','unpaid')}</em></span></div>
-  <div><small>${T('Laba bersih','Net profit')}</small><b class=ok>${rp(x.laba)}</b><span>${T('Omset − semua fee','Revenue − all fees')} · ${T('kas sekarang ','cash now ')}${rp(x.kas)}</span></div></div>
- <div class=fn-own><div class=fn-oh><div><small>${T('Bagian owner','Owner share')}</small><h3>${own?H(own):T('Owner belum dipilih','No owner set')}</h3></div>
+ /* desain lama (animasi angka + grafik) tapi pakai data yang sudah dirapikan */
+ const raw=D.clients;let top='';
+ try{D.clients=raw.map(c=>{const r=norm(c);return Object.assign({},c,{harga:r.h,masuk:r.m,fee:r.f,tgl:r.d||c.tgl})});top=ovView('fin')}finally{D.clients=raw}
+ return top+`<div class=fn>
+ ${nod?`<div class=fn-emp style="text-align:left">${nod} ${T('client belum punya tanggal sesi, jadi tidak masuk hitungan bulan mana pun.','clients have no session date, so they are not counted in any month.')}</div>`:''}
+ <div class="card fn-own"><div class=fn-oh><div><small>${T('Bagian owner','Owner share')} · ${perLbl(k)}</small><h3>${own?H(own):T('Owner belum dipilih','No owner set')}</h3></div>
   <label>${T('Owner','Owner')}<select onchange="finOwner(this.value)"><option value="">-</option>${(D.freelancers||[]).map(f=>`<option ${f.nama==own?'selected':''}>${H(f.nama)}</option>`).join('')}</select></label></div>
-  ${own?`<div class=fn-og><div><small>${T('Total yang didapat','Total earned')}</small><b>${rp(ownTot)}</b><span>${T('Omset − fee freelance lain','Revenue − other freelancers\' fees')}</span></div>
-   <div><small>${T('Sudah di tangan','Already in hand')}</small><b>${rp(ownCash)}</b><span>${T('Uang masuk − fee lain yang sudah dibayar','Cash in − other fees already paid')}</span></div>
-   <div><small>${T('Masih akan masuk','Still to come')}</small><b>${rp(ownTot-ownCash)}</b><span>${T('Sisa tagihan client − fee lain yang belum dibayar','Client balance − unpaid other fees')}</span></div></div>
-   <div class=fn-ob><span>${T('Laba bersih','Net profit')} <b>${rp(x.laba)}</b></span><span>+ ${T('fee motret sendiri','own shooting fee')} (${ownJobs} job) <b>${rp(ownFee)}</b></span><span>= <b>${rp(ownTot)}</b></span></div>`
+  ${own?`<div class=fn-og><div><small>${T('Total yang didapat','Total earned')}</small><b class=amt data-n="${ownTot}">${rp(ownTot)}</b><span>${T('Omset − fee freelance lain','Revenue − other freelancers\' fees')}</span></div>
+   <div><small>${T('Sudah di tangan','Already in hand')}</small><b class=amt data-n="${ownCash}">${rp(ownCash)}</b><span>${T('Uang masuk − fee lain yang sudah dibayar','Cash in − other fees already paid')}</span></div>
+   <div><small>${T('Masih akan masuk','Still to come')}</small><b class=amt data-n="${ownTot-ownCash}">${rp(ownTot-ownCash)}</b><span>${T('Sisa tagihan client − fee lain yang belum dibayar','Client balance − unpaid other fees')}</span></div></div>
+   <div class=fn-ob><span>${T('Laba bersih','Net profit')} <b>${rp(x.laba)}</b></span><span>+ ${T('fee motret sendiri','own shooting fee')} (${ownJobs} job) <b>${rp(ownFee)}</b></span><span>= <b>${rp(ownTot)}</b></span><span style="margin-left:auto">${T('Piutang ','Receivables ')}<b class=bad>${rp(x.s)}</b> · ${T('fee belum dibayar ','unpaid fees ')}<b class=bad>${rp(x.fu)}</b></span></div>`
   :`<div class=fn-emp>${T('Pilih siapa owner-nya supaya bagiannya dihitung.','Pick the owner to calculate their share.')}</div>`}</div>
- <div class=fn-2><div class="card fn-c"><h3>${T('Per bulan · ','Per month · ')}${yr}</h3><div class=fn-ch>${by.map((s,i)=>`<div class="fn-col${yr+'-'+p2(i+1)==k?' on':''}" title="${MNL[i]}: ${T('omset','revenue')} ${rp(s.h)} · ${T('masuk','paid')} ${rp(s.m)} · ${T('laba','profit')} ${rp(s.laba)}" onclick="finPer('${yr}-${p2(i+1)}')"><div class=fn-bs><i class=h style="height:${s.h/mx*100}%"></i><i class=m style="height:${s.m/mx*100}%"></i></div><span>${MN[i]}</span></div>`).join('')}</div><div class=fn-hl><span><u class=h></u>${T('Omset','Revenue')}</span><span><u class=a></u>${T('Uang masuk','Cash in')}</span><span style="margin-left:auto">${T('Klik bulan untuk melihat detail','Click a month to see details')}</span></div></div>
-  <div class="card fn-c"><h3>${T('Fee per freelance','Fee per freelancer')}</h3>${fls.length?fls.map(([n,o])=>`<div class=fn-fl><span><b>${H(n)}${n==own?` <em>owner</em>`:''}</b><small>${o.n} job</small></span><span class=r><b>${rp(o.f)}</b><small class="${o.f-o.p?'bad':'ok'}">${o.f-o.p?T('belum dibayar ','unpaid ')+rp(o.f-o.p):T('semua dibayar','all paid')}</small></span></div>`).join(''):`<div class=fn-emp>${T('Belum ada job freelance.','No freelance jobs.')}</div>`}
-  ${pks.length?`<h3 style="margin-top:16px">${T('Per paket','Per package')}</h3>${pks.map(([n,o])=>`<div class=fn-fl><span><b>${H(n)}</b><small>${o.n} ${T('sesi','sessions')}</small></span><span class=r><b>${rp(o.h)}</b><small>${pc(o.h,x.h)}%</small></span></div>`).join('')}`:''}</div></div>
- <div class="card fn-c"><div class=fn-th><h3>${T('Rincian sesi','Session details')}</h3><input type=search placeholder="${T('Cari client / paket / FG','Search client / package / FG')}" value="${H(FQ)}" oninput="finQ(this.value)"><select onchange="finS(this.value)">${[['date',T('Terbaru','Newest')],['sisa',T('Sisa terbesar','Largest due')],['harga',T('Harga terbesar','Highest price')],['fl','FG']].map(([v,l])=>`<option value=${v} ${FS==v?'selected':''}>${l}</option>`).join('')}</select></div><div id=finT>${tbl(L)}</div></div>
+ <div class=fn-2><div class="card fn-c"><h3>${T('Fee per freelance','Fee per freelancer')}</h3>${fls.length?fls.map(([n,o])=>`<div class=fn-fl><span><b>${H(n)}${n==own?` <em>owner</em>`:''}</b><small>${o.n} job</small></span><span class=r><b>${rp(o.f)}</b><small class="${o.f-o.p?'bad':'ok'}">${o.f-o.p?T('belum dibayar ','unpaid ')+rp(o.f-o.p):T('semua dibayar','all paid')}</small></span></div>`).join(''):`<div class=fn-emp>${T('Belum ada job freelance.','No freelance jobs.')}</div>`}</div>
+  <div class="card fn-c"><h3>${T('Per paket','Per package')}</h3>${pks.length?pks.map(([n,o])=>`<div class=fn-fl><span><b>${H(n)}</b><small>${o.n} ${T('sesi','sessions')}</small></span><span class=r><b>${rp(o.h)}</b><small>${pc(o.h,x.h)}%</small></span></div>`).join(''):`<div class=fn-emp>-</div>`}</div></div>
+ <div class="card fn-c"><div class=fn-th><h3>${T('Rincian sesi','Session details')} · ${perLbl(k)}</h3><input type=search placeholder="${T('Cari client / paket / FG','Search client / package / FG')}" value="${H(FQ)}" oninput="finQ(this.value)"><select onchange="finS(this.value)">${[['date',T('Terbaru','Newest')],['sisa',T('Sisa terbesar','Largest due')],['harga',T('Harga terbesar','Highest price')],['fl','FG']].map(([v,l])=>`<option value=${v} ${FS==v?'selected':''}>${l}</option>`).join('')}</select></div><div id=finT>${tbl(L)}</div></div>
  </div>`};
 document.head.insertAdjacentHTML('beforeend',`<style id=rapi5-css>
-body:has(.fn) #pgh select.per{display:none}
-.fn{display:flex;flex-direction:column;gap:14px}
+.fn{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+html body .card.org{background:linear-gradient(145deg,var(--ac2,#62b8ff),var(--ac) 55%,color-mix(in srgb,var(--ac) 65%,#000))!important;color:#fff}
+.fn-og b.amt{font-size:20px}.fn-og>div:first-child b.amt{font-size:24px}@media(max-width:640px){.fn-og b.amt{font-size:17px}.fn-og>div:first-child b.amt{font-size:21px}}
 .fn .bad{color:var(--bad)}.fn .ok{color:var(--ok)}
 .fn-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #v .fn-bar select{width:auto;min-width:220px;margin:0;height:40px;border-radius:12px;font-weight:600}
@@ -4537,7 +4535,7 @@ body:has(.fn) #pgh select.per{display:none}
 .fn-bs i{position:absolute;left:0;right:0;bottom:0;border-radius:8px}.fn-bs i.h{background:color-mix(in srgb,var(--ac) 35%,var(--pn))}.fn-bs i.m{background:var(--ac);left:25%;right:25%}
 .fn-col span{font-size:10.5px;color:var(--mu)}.fn-col.on span{color:var(--tx);font-weight:700}.fn-col.on .fn-bs{outline:2px solid color-mix(in srgb,var(--ac) 40%,transparent)}
 .fn-fl{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--bd)}.fn-fl:first-of-type{border-top:0}
-.fn-fl span{display:flex;flex-direction:column;min-width:0}.fn-fl .r{text-align:right;align-items:flex-end}
+.fn-fl span{display:flex;flex-direction:column;min-width:0}.fn-fl .r{text-align:right;align-items:flex-end;flex:none}.fn-fl .r b{white-space:nowrap}
 .fn-fl b{font-size:13.5px}.fn-fl small{font-size:11.5px;color:var(--mu)}.fn-fl em{font-style:normal;font-size:10px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--ac) 14%,var(--card));color:var(--ac);margin-left:4px}
 .fn-th{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.fn-th h3{margin:0 auto 0 0}
 #v .fn-th input,#v .fn-th select{margin:0;width:auto;height:38px}#v .fn-th input{min-width:240px}
@@ -4556,6 +4554,22 @@ body:has(.fn) #pgh select.per{display:none}
  .fn-r .pk,.fn-r .h,.fn-r .m,.fn-r .f{display:none}.fn-r .fl{grid-column:1/-1;font-size:11px;color:var(--mu)}.fn-r .fl:before{content:"FG · "}
  .fn-ch{height:150px;gap:3px}}
 </style>`);
+
+/* ---- semua pilihan foto dalam 1 panggilan (lebih cepat, dipakai Selector & Antrean) ---- */
+let PAerr=0,PAat=0;
+window.pkAllFetch=async u=>{if(PAerr>1)return null;try{const r=await fetch(u+(u.includes('?')?'&':'?')+'action=getPicksAll&t='+Date.now()),j=await r.json();if(j&&j.all){PAerr=0;return j.all}PAerr++;return null}catch(e){return null}};
+window.pkAllLoad=async(force)=>{const u=D.settings.url;if(!u||(!force&&Date.now()-PAat<60e3))return;PAat=Date.now();const A=await pkAllFetch(u);if(!A)return;let n=0;D.picks=D.picks||{};
+ (D.sel||[]).forEach(o=>{const a=A[o.id];if(a&&a.length){const p=a[a.length-1],old=D.picks[o.id];if(!old||old.count!=p.count||old.at!=p.at){n++;D.picks[o.id]=pkMk(a)}}});if(n){persist();try{if(window.edRefresh)edRefresh()}catch(e){}}};
+setTimeout(()=>{try{pkAllLoad(1)}catch(e){}},3000);
+/* ---- render ulang di tab yang sama: posisi gulir tetap, tanpa animasi masuk / hitung ulang angka ---- */
+{let lastV=null;const _r=render;render=function(){const same=lastV===V&&document.getElementById('v')&&document.getElementById('v').children.length,y=window.scrollY,
+ bx=document.querySelector('#m>div'),by=bx?bx.scrollTop:0;
+ const v=document.getElementById('v');if(same&&v){v.classList.add('rr');v.style.minHeight=v.offsetHeight+'px'}
+ const r=_r.apply(this,arguments);lastV=V;
+ if(same&&v){v.classList.add('in');v.querySelectorAll('[data-n]').forEach(e=>e.removeAttribute('data-n'));window.scrollTo(0,y);if(bx&&bx.isConnected)bx.scrollTop=by;
+  requestAnimationFrame(()=>{window.scrollTo(0,y);requestAnimationFrame(()=>{v.classList.add('in');v.style.minHeight='';setTimeout(()=>v.classList.remove('rr'),50)})})}
+ return r}}
+document.head.insertAdjacentHTML('beforeend','<style>#v.rr,#v.rr *{animation:none!important;transition:none!important}</style>');
 })();
 
 </script>
