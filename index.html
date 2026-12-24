@@ -4037,6 +4037,7 @@ function adoptServer(x){const{url,lang,theme}=D.settings;
 {const _a=api;api=async function(b){const j=await _a.apply(this,arguments);try{if(b&&b.action=='save'&&j){
   if(j.rev){D.settings.rev=j.rev;persist()}
   if(j.stale){adoptServer(j.stale);D.settings.rev=+j.stale.rev||0;persist();window.__staleHit=1;
+   if(j.stale.added&&j.stale.added.length)toast('✓ '+T('Freelance '+j.stale.added.join(', ')+' tersimpan. Data lain di perangkat ini diperbarui dari server.','Freelancer '+j.stale.added.join(', ')+' saved. Other data refreshed from server.'),6000);else
    toast(T('Data di perangkat ini sudah lama. Data terbaru dari server dipakai, ulangi perubahan terakhir kalau perlu.','This device had old data. Latest server data loaded; redo your last change if needed.'),7000)}}}catch(e){}return j}}
 {const _ps=push;let busy=0,again=0;
  push=async function(){
@@ -4570,6 +4571,15 @@ setTimeout(()=>{try{pkAllLoad(1)}catch(e){}},3000);
   requestAnimationFrame(()=>{window.scrollTo(0,y);requestAnimationFrame(()=>{v.classList.add('in');v.style.minHeight='';setTimeout(()=>v.classList.remove('rr'),50)})})}
  return r}}
 document.head.insertAdjacentHTML('beforeend','<style>#v.rr,#v.rr *{animation:none!important;transition:none!important}</style>');
+
+/* ===== sinkron: versi data selalu segar =====
+   Tab/HP yang lama terbuka memegang versi data lama, jadi perubahan setelan/freelance dari sana ditolak server.
+   Saat tab dibuka lagi (setelah >45 dtk di belakang) dan tidak ada perubahan yang belum terkirim, data dimuat ulang dulu. */
+(function(){let hid=0;
+ const busyInput=()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return 1;return [...document.querySelectorAll('.fz-add input,#v .fx-add input')].some(i=>i.value)};
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'){hid=Date.now();return}
+  if(hid&&Date.now()-hid>45000&&D.settings.url&&!D._dirty&&window.__synced&&!busyInput()&&!((document.getElementById('m')||{style:{}}).style.display=='flex')){try{pull()}catch(e){}}hid=0});
+})();
 })();
 
 </script>
